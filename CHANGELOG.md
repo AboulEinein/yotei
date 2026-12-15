@@ -5,6 +5,17 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.2] - 2026-12-15
+
+### Added
+
+- **Compact Menu Bar Ticker Styles** — Added 6 menu bar layout styles in **Settings → Menu Bar** with **Two-Line Stacked** as the new default (~50% narrower than classic single-line), plus **Auto-Compact (≤ 30m)**, **Compact Single-Line**, **Countdown Only**, **Icon + Dot (Imminent Badge)**, and **Full Single-Line**.
+- **Wider Max Title Length Range** — Lowered the **Max title length** slider minimum to `10` chars (default `20`) and updated the live preview strip to render the exact native menu bar output.
+
+### Changed
+
+- **Update Permission Note** — Added a note in `README.md` explaining the one-time macOS Calendar permission prompt after ad-hoc signed updates.
+
 ## [0.1.1] - 2026-12-15
 
 ### Changed
