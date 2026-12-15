@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDevelopmentRegion</key>
+    <string>en</string>
+    <key>CFBundleDisplayName</key>
+    <string>Yotei</string>
+    <key>CFBundleExecutable</key>
+    <string>YoteiApp</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundleIdentifier</key>
+    <string>com.adham.yotei</string>
+    <key>CFBundleInfoDictionaryVersion</key>
+    <string>6.0</string>
+    <key>CFBundleName</key>
+    <string>Yotei</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>0.1.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>15.0</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Yotei reads your calendars to display your upcoming schedule and month overview in the menu bar.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Yotei reads your calendars to display your upcoming schedule and month overview in the menu bar.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>SUEnableAutomaticChecks</key>
+    <true/>
+    <key>SUFeedURL</key>
+    <string>https://github.com/AboulEinein/yotei/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>SqQTgY1Tzaf1BfXY3Ow6i7ZfJeNynKH8lVhy4/hj1DA=</string>
+</dict>
+</plist>

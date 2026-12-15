@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to **Yotei** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-15
+
+Initial public release of Yotei — a lightweight, native macOS menu bar calendar built with Swift 6, SwiftUI, AppKit, and EventKit.
+
+### Added
+
+- **Calendar Sets (`⌘1`–`⌘9`)** — Organize calendars across iCloud, Google, Exchange, and CalDAV accounts into custom sets alongside the built-in *All Calendars* set, with drag-to-reorder and instant switching from the popover or right-click menu.
+- **Decoupled "Menu Bar Shows" with Strict No-Fallback Privacy** — Pin the menu bar next-event ticker to a specific Calendar Set independently of the active popover view. Strictly displays events from the pinned set and never falls back to other calendars; surfaces a compact pinned **Next up** banner in the popover whenever the menu bar's upcoming event is hidden by the currently browsed set.
+- **Display Mirroring & Screen Sharing Privacy** — Automatically hides menu bar event text when macOS display mirroring or Screen Sharing is active, plus a manual **Hide Event Text (Privacy)** right-click toggle and **Countdown only (hide title)** option for Zoom, Meet, and Teams screen sharing.
+- **Menu Bar Customization & Live Preview** — Choose *Date Icon + Next Event* or *Date Icon Only* (with Apple's native `1.calendar`–`31.calendar` SF Symbols), configure lookahead window, skip all-day or declined events, adjust max title length, and preview changes live in Settings.
+- **Per-Account & Per-Calendar SF Symbol Icons** — Assign SF Symbols per account with per-calendar overrides to visually distinguish work, engineering, client, and personal calendars at a glance.
+- **Calendar Colors & Name Display Modes** — Choose *Subtle*, *Balanced*, or *Vibrant* calendar colors, and show calendar names on events *On Hover*, *Always*, or *Off*.
+- **Reminders & Grouped Birthdays** — Displays events from `Reminders` / `Tasks` calendars with a distinct hollow rounded checkbox (and clean single-time formatting for zero-duration reminders), prefixes birthdays with `🎂`, and groups multiple birthdays cleanly beneath regular all-day pills.
+- **Sticky Day Headers & Scroll-Synced Month Grid** — Compact 6-row month calendar and 14-day agenda with sticky pinned day headers; scrolling the schedule smoothly updates the highlighted day and active-week band in the month grid.
+- **One-Click Meeting Join (`⌘J`)** — Automatic detection of Zoom, Google Meet, Microsoft Teams, Webex, and FaceTime links from event URLs, locations, and notes, with prominent **Join** buttons for active calls and hover-revealed buttons for upcoming calls.
+- **Default Calendar App & Startup Preferences** — Pick your preferred installed calendar app (Apple Calendar, Fantastical, BusyCal, Notion Calendar, Outlook, Google Calendar in browser, etc.) and toggle **Launch Yotei at login** via `SMAppService`.
+- **Keyboard-First Popover Navigation** — Full arrow navigation (`←`/`→`/`↑`/`↓`), month stepping (`⌘←`/`⌘→`), jump to today (`T`), open primary event (`Return`), dismiss (`Esc`), quick-join (`⌘J`), refresh (`⌘R`), and settings (`⌘,`).
+- **Sparkle 2 Automatic Updates** — Native EdDSA-verified in-app updates via `Check for Updates…`, with *Automatically check for updates* and *Automatically download updates* toggles in Settings.
+- **Developer Tooling** — `--mock` demo mode with realistic synthetic data, `--snapshot-dir` 2x Retina screenshot harness, and 55 Swift Testing unit tests.

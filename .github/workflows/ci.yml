@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-and-test:
+    name: Test & Build (macOS)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Swift toolchain
+        run: swift --version
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build release app bundle
+        run: ./scripts/build-app.sh release
+
+      - name: Verify app bundle code signature
+        run: codesign --verify --deep --strict build/Yotei.app

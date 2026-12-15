@@ -1,0 +1,188 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Swift toolchain
+        run: swift --version
+
+      - name: Resolve version metadata
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            RAW_VERSION="${{ inputs.version }}"
+          else
+            RAW_VERSION="${GITHUB_REF_NAME}"
+          fi
+
+          VERSION="${RAW_VERSION#v}"
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]]; then
+            echo "Error: invalid version '$RAW_VERSION' (expected semver like 0.1.0 or v0.1.0)" >&2
+            exit 1
+          fi
+
+          TAG="v${VERSION}"
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+
+          {
+            echo "VERSION=${VERSION}"
+            echo "TAG=${TAG}"
+            echo "BUILD_NUMBER=${BUILD_NUMBER}"
+          } >> "$GITHUB_ENV"
+
+          echo "Release version: ${VERSION} (tag: ${TAG}, build: ${BUILD_NUMBER})"
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build release app bundle
+        env:
+          YOTEI_VERSION: ${{ env.VERSION }}
+          YOTEI_BUILD_NUMBER: ${{ env.BUILD_NUMBER }}
+          YOTEI_SPARKLE_PUBLIC_KEY: ${{ secrets.SPARKLE_PUBLIC_ED_KEY }}
+        run: ./scripts/build-app.sh release
+
+      - name: Verify app bundle code signature
+        run: codesign --verify --deep --strict build/Yotei.app
+
+      - name: Package ZIP, DMG, and SHA256SUMS
+        run: |
+          set -euo pipefail
+          rm -rf dist
+          mkdir -p dist
+
+          ZIP_NAME="Yotei-${VERSION}-arm64.zip"
+          DMG_NAME="Yotei-${VERSION}-arm64.dmg"
+
+          # Create Sparkle-compatible ZIP archive preserving resource forks and app bundle root
+          ditto -c -k --sequesterRsrc --keepParent build/Yotei.app "dist/${ZIP_NAME}"
+
+          # Create clean drag-to-Applications DMG
+          DMG_STAGE="$(mktemp -d)"
+          trap 'rm -rf "$DMG_STAGE"' EXIT
+          ditto build/Yotei.app "${DMG_STAGE}/Yotei.app"
+          ln -s /Applications "${DMG_STAGE}/Applications"
+
+          hdiutil create \
+            -volname "Yotei" \
+            -srcfolder "$DMG_STAGE" \
+            -ov \
+            -format UDZO \
+            "dist/${DMG_NAME}"
+
+          (
+            cd dist
+            shasum -a 256 "${DMG_NAME}" "${ZIP_NAME}" > SHA256SUMS.txt
+          )
+
+          cat dist/SHA256SUMS.txt
+
+      - name: Generate Sparkle 2 appcast.xml
+        env:
+          SPARKLE_PRIVATE_ED_KEY: ${{ secrets.SPARKLE_PRIVATE_ED_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${SPARKLE_PRIVATE_ED_KEY:-}" ]]; then
+            echo "SPARKLE_PRIVATE_ED_KEY secret is not configured; skipping appcast.xml generation."
+            exit 0
+          fi
+
+          ZIP_NAME="Yotei-${VERSION}-arm64.zip"
+          ZIP_PATH="dist/${ZIP_NAME}"
+
+          SIGN_UPDATE="$(find .build/artifacts -type f -name "sign_update" -perm -111 2>/dev/null | head -n 1 || true)"
+          if [[ -z "$SIGN_UPDATE" ]]; then
+            SPARKLE_VER="$(python3 -c 'import json; pins = json.load(open("Package.resolved")).get("pins", []); print(next((p["state"]["version"] for p in pins if p.get("identity", "").lower() == "sparkle"), "2.6.4"))' 2>/dev/null || echo "2.6.4")"
+            TMP_SPARKLE="$(mktemp -d)"
+            trap 'rm -rf "$TMP_SPARKLE"' EXIT
+            echo "Downloading Sparkle ${SPARKLE_VER} release tools..."
+            curl -fsSL "https://github.com/sparkle-project/Sparkle/releases/download/${SPARKLE_VER}/Sparkle-${SPARKLE_VER}.tar.xz" -o "${TMP_SPARKLE}/Sparkle.tar.xz"
+            tar -xf "${TMP_SPARKLE}/Sparkle.tar.xz" -C "$TMP_SPARKLE"
+            SIGN_UPDATE="${TMP_SPARKLE}/bin/sign_update"
+          fi
+
+          if [[ ! -x "$SIGN_UPDATE" ]]; then
+            echo "Error: Sparkle sign_update tool not found or not executable" >&2
+            exit 1
+          fi
+
+          CLEAN_KEY="$(printf '%s' "$SPARKLE_PRIVATE_ED_KEY" | tr -d '[:space:]')"
+
+          set +e
+          SIGN_OUT="$(printf '%s\n' "$CLEAN_KEY" | "$SIGN_UPDATE" -p --ed-key-file - "$ZIP_PATH" 2>&1)"
+          SIGN_RC=$?
+          set -e
+
+          if [[ $SIGN_RC -ne 0 ]]; then
+            echo "Error: Sparkle sign_update exited with code $SIGN_RC" >&2
+            echo "Key diagnostics: char_length=${#CLEAN_KEY}" >&2
+            printf '%s\n' "$SIGN_OUT" | sed 's/from: .*/from: <redacted>/' >&2
+            exit 1
+          fi
+
+          ED_SIGNATURE="$(printf '%s' "$SIGN_OUT" | tr -d '[:space:]')"
+          if [[ -z "$ED_SIGNATURE" ]]; then
+            echo "Error: failed to produce Sparkle EdDSA signature" >&2
+            exit 1
+          fi
+
+          FILE_LENGTH="$(stat -f%z "$ZIP_PATH")"
+          PUB_DATE="$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")"
+          DOWNLOAD_URL="https://github.com/AboulEinein/yotei/releases/download/${TAG}/${ZIP_NAME}"
+          RELEASE_LINK="https://github.com/AboulEinein/yotei/releases/tag/${TAG}"
+
+          cat > dist/appcast.xml <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <channel>
+              <title>Yotei</title>
+              <link>https://github.com/AboulEinein/yotei/releases</link>
+              <description>Most recent updates for Yotei.</description>
+              <language>en</language>
+              <item>
+                <title>Version ${VERSION}</title>
+                <link>${RELEASE_LINK}</link>
+                <sparkle:version>${BUILD_NUMBER}</sparkle:version>
+                <sparkle:shortVersionString>${VERSION}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
+                <pubDate>${PUB_DATE}</pubDate>
+                <enclosure url="${DOWNLOAD_URL}" sparkle:edSignature="${ED_SIGNATURE}" length="${FILE_LENGTH}" type="application/octet-stream" />
+              </item>
+            </channel>
+          </rss>
+          EOF
+
+          xmllint --noout dist/appcast.xml
+          echo "Generated valid dist/appcast.xml (${FILE_LENGTH} bytes)"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: Yotei ${{ env.TAG }}
+          generate_release_notes: true
+          fail_on_unmatched_files: false
+          files: |
+            dist/Yotei-${{ env.VERSION }}-arm64.dmg
+            dist/Yotei-${{ env.VERSION }}-arm64.zip
+            dist/SHA256SUMS.txt
+            dist/appcast.xml

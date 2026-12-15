@@ -1,0 +1,185 @@
+import Foundation
+
+/// A named subset of calendars that can be switched with one click or `⌘1–⌘9`.
+public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
+    /// Deterministic UUID for the built-in dynamic "All Calendars" set.
+    public static let allCalendarsID = UUID(uuidString: "00000000-0000-0000-0000-000000000001")!
+
+    public let id: UUID
+    public var name: String
+    public var calendarIDs: Set<String>
+    public let isAllCalendars: Bool
+
+    public init(
+        id: UUID = UUID(),
+        name: String,
+        calendarIDs: Set<String> = [],
+        isAllCalendars: Bool = false
+    ) {
+        self.id = id
+        self.name = name
+        self.calendarIDs = calendarIDs
+        self.isAllCalendars = isAllCalendars
+    }
+
+    public static func makeAllCalendars() -> CalendarSet {
+        CalendarSet(
+            id: allCalendarsID,
+            name: "All Calendars",
+            calendarIDs: [],
+            isAllCalendars: true
+        )
+    }
+
+    /// Returns `true` if `calendarID` belongs to this set.
+    public func includes(calendarID: String) -> Bool {
+        isAllCalendars || calendarIDs.contains(calendarID)
+    }
+
+    /// Resolves the concrete set of calendar IDs against currently available calendars.
+    public func resolvedCalendarIDs(from allCalendars: [YoteiCalendar]) -> Set<String> {
+        if isAllCalendars {
+            return Set(allCalendars.map(\.id))
+        }
+        let available = Set(allCalendars.map(\.id))
+        return calendarIDs.intersection(available)
+    }
+}
+
+/// Controls which Calendar Set drives the menu bar next-event ticker.
+public enum MenuBarCalendarSource: Codable, Hashable, Sendable {
+    case followActiveSet
+    case set(UUID)
+}
+
+/// Controls whether the menu bar shows the next event alongside the date badge.
+public enum MenuBarDisplayMode: String, Codable, Hashable, Sendable, CaseIterable {
+    case dateAndNextEvent
+    case dateOnly
+
+    public var displayName: String {
+        switch self {
+        case .dateAndNextEvent: "Date & Next Event"
+        case .dateOnly: "Date Only"
+        }
+    }
+}
+
+/// First day of the week used by the month grid (matches `Calendar.component(.weekday, ...)`).
+public enum FirstWeekday: Int, Codable, Hashable, Sendable, CaseIterable {
+    case sunday = 1
+    case monday = 2
+    case saturday = 7
+
+    public var displayName: String {
+        switch self {
+        case .sunday: "Sunday"
+        case .monday: "Monday"
+        case .saturday: "Saturday"
+        }
+    }
+}
+
+/// Controls when an event row displays its calendar name alongside the time range.
+public enum CalendarNameDisplayMode: String, Codable, Hashable, Sendable, CaseIterable {
+    case onHover
+    case always
+    case never
+
+    public var displayName: String {
+        switch self {
+        case .onHover: "On Hover"
+        case .always: "Always"
+        case .never: "Off"
+        }
+    }
+}
+
+/// Persisted user preferences for Yotei.
+public struct YoteiPreferences: Codable, Hashable, Sendable {
+    public var menuBarDisplayMode: MenuBarDisplayMode
+    public var menuBarSource: MenuBarCalendarSource
+    public var hideEventWhenScreenSharing: Bool
+    public var privacyCountdownOnly: Bool
+    public var skipAllDayInMenuBar: Bool
+    public var skipDeclinedInMenuBar: Bool
+    public var menuBarLookaheadHours: Int
+    public var maxMenuBarTitleLength: Int
+    public var firstWeekday: FirstWeekday
+    public var launchAtLogin: Bool
+    public var accountIcons: [String: String]
+    public var calendarIcons: [String: String]
+    public var calendarNameDisplay: CalendarNameDisplayMode
+    public var defaultCalendarApp: String
+    public var calendarColorStyle: CalendarColorStyle
+
+    public init(
+        menuBarDisplayMode: MenuBarDisplayMode = .dateAndNextEvent,
+        menuBarSource: MenuBarCalendarSource = .followActiveSet,
+        hideEventWhenScreenSharing: Bool = true,
+        privacyCountdownOnly: Bool = false,
+        skipAllDayInMenuBar: Bool = true,
+        skipDeclinedInMenuBar: Bool = true,
+        menuBarLookaheadHours: Int = 8,
+        maxMenuBarTitleLength: Int = 24,
+        firstWeekday: FirstWeekday = .sunday,
+        launchAtLogin: Bool = false,
+        accountIcons: [String: String] = [:],
+        calendarIcons: [String: String] = [:],
+        calendarNameDisplay: CalendarNameDisplayMode = .onHover,
+        defaultCalendarApp: String = "com.apple.iCal",
+        calendarColorStyle: CalendarColorStyle = .vibrant
+    ) {
+        self.menuBarDisplayMode = menuBarDisplayMode
+        self.menuBarSource = menuBarSource
+        self.hideEventWhenScreenSharing = hideEventWhenScreenSharing
+        self.privacyCountdownOnly = privacyCountdownOnly
+        self.skipAllDayInMenuBar = skipAllDayInMenuBar
+        self.skipDeclinedInMenuBar = skipDeclinedInMenuBar
+        self.menuBarLookaheadHours = menuBarLookaheadHours
+        self.maxMenuBarTitleLength = maxMenuBarTitleLength
+        self.firstWeekday = firstWeekday
+        self.launchAtLogin = launchAtLogin
+        self.accountIcons = accountIcons
+        self.calendarIcons = calendarIcons
+        self.calendarNameDisplay = calendarNameDisplay
+        self.defaultCalendarApp = defaultCalendarApp
+        self.calendarColorStyle = calendarColorStyle
+    }
+
+    public init(from decoder: Decoder) throws {
+        let defaults = YoteiPreferences()
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+
+        self.menuBarDisplayMode = (try? container.decodeIfPresent(MenuBarDisplayMode.self, forKey: .menuBarDisplayMode))
+            ?? defaults.menuBarDisplayMode
+        self.menuBarSource = (try? container.decodeIfPresent(MenuBarCalendarSource.self, forKey: .menuBarSource))
+            ?? defaults.menuBarSource
+        self.hideEventWhenScreenSharing = (try? container.decodeIfPresent(Bool.self, forKey: .hideEventWhenScreenSharing))
+            ?? defaults.hideEventWhenScreenSharing
+        self.privacyCountdownOnly = (try? container.decodeIfPresent(Bool.self, forKey: .privacyCountdownOnly))
+            ?? defaults.privacyCountdownOnly
+        self.skipAllDayInMenuBar = (try? container.decodeIfPresent(Bool.self, forKey: .skipAllDayInMenuBar))
+            ?? defaults.skipAllDayInMenuBar
+        self.skipDeclinedInMenuBar = (try? container.decodeIfPresent(Bool.self, forKey: .skipDeclinedInMenuBar))
+            ?? defaults.skipDeclinedInMenuBar
+        self.menuBarLookaheadHours = (try? container.decodeIfPresent(Int.self, forKey: .menuBarLookaheadHours))
+            ?? defaults.menuBarLookaheadHours
+        self.maxMenuBarTitleLength = (try? container.decodeIfPresent(Int.self, forKey: .maxMenuBarTitleLength))
+            ?? defaults.maxMenuBarTitleLength
+        self.firstWeekday = (try? container.decodeIfPresent(FirstWeekday.self, forKey: .firstWeekday))
+            ?? defaults.firstWeekday
+        self.launchAtLogin = (try? container.decodeIfPresent(Bool.self, forKey: .launchAtLogin))
+            ?? defaults.launchAtLogin
+        self.accountIcons = (try? container.decodeIfPresent([String: String].self, forKey: .accountIcons))
+            ?? defaults.accountIcons
+        self.calendarIcons = (try? container.decodeIfPresent([String: String].self, forKey: .calendarIcons))
+            ?? defaults.calendarIcons
+        self.calendarNameDisplay = (try? container.decodeIfPresent(CalendarNameDisplayMode.self, forKey: .calendarNameDisplay))
+            ?? defaults.calendarNameDisplay
+        self.defaultCalendarApp = (try? container.decodeIfPresent(String.self, forKey: .defaultCalendarApp))
+            ?? defaults.defaultCalendarApp
+        self.calendarColorStyle = (try? container.decodeIfPresent(CalendarColorStyle.self, forKey: .calendarColorStyle))
+            ?? defaults.calendarColorStyle
+    }
+}
