@@ -5,6 +5,13 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-15
+
+### Changed
+
+- **Taller Popover Layout** — Increased the popover height from `580 pt` to `740 pt` (`320 × 740 pt`), showing 4–5 more events at a glance while automatically clamping to the active display's visible height on smaller laptop screens.
+- **First-Launch Gatekeeper Docs & Homebrew Caveats** — Documented the no-Terminal **System Settings → Privacy & Security → Open Anyway** flow alongside `xattr -cr` in `README.md` and the Homebrew Cask `caveats`.
+
 ## [0.1.0] - 2026-12-15
 
 Initial public release of Yotei — a lightweight, native macOS menu bar calendar built with Swift 6, SwiftUI, AppKit, and EventKit.
