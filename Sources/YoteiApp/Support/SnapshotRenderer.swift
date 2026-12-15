@@ -118,6 +118,34 @@ enum SnapshotRenderer {
             to: outputDir.appendingPathComponent("settings-general-dark.png")
         )
 
+        // 5b. popover-update-ready-dark.png & settings-general-update-dark.png
+        let previewUpdateController = UpdateController(
+            isMockMode: true,
+            isSnapshotMode: true,
+            previewAvailableUpdate: AvailableUpdate(version: "0.1.3", isDownloadedReadyToInstall: true)
+        )
+        if let workPersonalSet {
+            store.setStore.selectSet(id: workPersonalSet.id)
+        }
+        await renderSnapshot(
+            view: PopoverRootView(
+                store: store,
+                updateController: previewUpdateController,
+                isMockMode: true,
+                onOpenSettings: { _ in }
+            ),
+            size: popoverSize,
+            appearanceName: .darkAqua,
+            to: outputDir.appendingPathComponent("popover-update-ready-dark.png")
+        )
+        await renderAutoFitSnapshot(
+            view: GeneralSettingsView(store: store, updateController: previewUpdateController),
+            width: 480,
+            fallbackHeight: 520,
+            appearanceName: .darkAqua,
+            to: outputDir.appendingPathComponent("settings-general-update-dark.png")
+        )
+
         // 6. settings-sets-dark.png (640x440, .darkAqua, CalendarSetsSettingsView)
         if let workSet {
             store.setStore.selectSet(id: workSet.id)

@@ -16,6 +16,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
     private var isObserving = false
     private var cachedIconDay: Int?
+    private var cachedIconHasUpdate: Bool = false
     private var cachedIconImage: NSImage?
     private var keyMonitor: Any?
     private var globalClickMonitor: Any?
@@ -64,6 +65,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
         let rootView = PopoverRootView(
             store: store,
+            updateController: updateController,
             isMockMode: isMockMode,
             onOpenSettings: { [weak self] tab in
                 self?.closePopover()
@@ -100,8 +102,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
             let now = store.now
             let colorStyle = store.setStore.preferences.calendarColorStyle
             let tickerStyle = store.setStore.preferences.menuBarTickerStyle
+            let availableUpdate = updateController.availableUpdate
             _ = tickerStyle
-            updateStatusButton(ticker: ticker, now: now, colorStyle: colorStyle)
+            updateStatusButton(
+                ticker: ticker,
+                now: now,
+                colorStyle: colorStyle,
+                availableUpdate: availableUpdate
+            )
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.observeAndUpdateStatusItem()
@@ -112,25 +120,35 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
     private func updateStatusButton(
         ticker: MenuBarTickerState,
         now: Date,
-        colorStyle: CalendarColorStyle
+        colorStyle: CalendarColorStyle,
+        availableUpdate: AvailableUpdate?
     ) {
         guard let button = statusItem.button else { return }
 
         let dayNumber = store.calendar.component(.day, from: now)
+        let hasUpdate = availableUpdate != nil
+        let updateTooltipSuffix: String = if let availableUpdate {
+            availableUpdate.isDownloadedReadyToInstall
+                ? " · Update v\(availableUpdate.version) ready to install"
+                : " · Update v\(availableUpdate.version) available"
+        } else {
+            ""
+        }
 
         switch ticker {
         case .dateOnly, .hiddenForPrivacy, .noUpcomingEvent:
-            button.image = dateBadgeImage(forDay: dayNumber)
+            button.image = dateBadgeImage(forDay: dayNumber, showUpdateDot: hasUpdate)
             button.imagePosition = .imageOnly
             button.title = ""
             button.attributedTitle = NSAttributedString(string: "")
-            button.toolTip = ticker == .hiddenForPrivacy ? "Yotei (Privacy Mode)" : "Yotei"
+            let baseTip = ticker == .hiddenForPrivacy ? "Yotei (Privacy Mode)" : "Yotei"
+            button.toolTip = baseTip + updateTooltipSuffix
 
         case .event(let payload):
             if payload.isPrivacyCountdownOnly {
-                button.toolTip = "Yotei — \(payload.formattedLabel)"
+                button.toolTip = "Yotei — \(payload.formattedLabel)" + updateTooltipSuffix
             } else {
-                button.toolTip = "Yotei — \(payload.event.title) (\(payload.countdownText))"
+                button.toolTip = "Yotei — \(payload.event.title) (\(payload.countdownText))" + updateTooltipSuffix
             }
 
             let usesNativeInlineText = !payload.isPrivacyCountdownOnly
@@ -144,7 +162,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: font
                 ]
-                button.image = dateBadgeImage(forDay: dayNumber)
+                button.image = dateBadgeImage(forDay: dayNumber, showUpdateDot: hasUpdate)
                 button.imagePosition = .imageLeading
                 button.attributedTitle = NSAttributedString(
                     string: " \(inlineText)",
@@ -154,7 +172,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
                 button.image = YoteiMenuBarIcon.compositeStatusImage(
                     day: dayNumber,
                     payload: payload,
-                    colorStyle: colorStyle
+                    colorStyle: colorStyle,
+                    showUpdateDot: hasUpdate
                 )
                 button.imagePosition = .imageOnly
                 button.title = ""
@@ -163,13 +182,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         }
     }
 
-    /// Returns the cached template calendar icon for the given day of the month.
-    private func dateBadgeImage(forDay day: Int) -> NSImage {
-        if cachedIconDay == day, let cached = cachedIconImage {
+    /// Returns the cached calendar icon for the given day of the month and update indicator state.
+    private func dateBadgeImage(forDay day: Int, showUpdateDot: Bool) -> NSImage {
+        if cachedIconDay == day, cachedIconHasUpdate == showUpdateDot, let cached = cachedIconImage {
             return cached
         }
-        let image = YoteiMenuBarIcon.dateBadgeImage(forDay: day)
+        let image = YoteiMenuBarIcon.dateBadgeImage(forDay: day, showUpdateDot: showUpdateDot)
         cachedIconDay = day
+        cachedIconHasUpdate = showUpdateDot
         cachedIconImage = image
         return image
     }
@@ -331,14 +351,30 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         refreshItem.target = self
         menu.addItem(refreshItem)
 
-        // Check for Updates…
+        // Check for Updates… / Install Update…
+        let updateTitle: String
+        if let available = updateController.availableUpdate {
+            updateTitle = available.isDownloadedReadyToInstall
+                ? "Install Update (v\(available.version))…"
+                : "Update Available (v\(available.version))…"
+        } else {
+            updateTitle = "Check for Updates…"
+        }
         let checkForUpdatesItem = NSMenuItem(
-            title: "Check for Updates…",
+            title: updateTitle,
             action: #selector(checkForUpdatesFromMenu(_:)),
             keyEquivalent: ""
         )
         checkForUpdatesItem.target = self
-        checkForUpdatesItem.isEnabled = updateController.canCheckForUpdates
+        checkForUpdatesItem.isEnabled = updateController.hasAvailableUpdate || updateController.canCheckForUpdates
+        if updateController.hasAvailableUpdate {
+            let symbolConfig = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+                .applying(.init(paletteColors: [.controlAccentColor]))
+            checkForUpdatesItem.image = NSImage(
+                systemSymbolName: "arrow.down.circle.fill",
+                accessibilityDescription: "Update available"
+            )?.withSymbolConfiguration(symbolConfig)
+        }
         menu.addItem(checkForUpdatesItem)
 
         // Settings…
@@ -393,7 +429,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
     }
 
     @objc private func checkForUpdatesFromMenu(_ sender: NSMenuItem) {
-        updateController.checkForUpdates()
+        closePopover()
+        updateController.installOrCheckForUpdates()
     }
 
     @objc private func openSettingsFromMenu(_ sender: NSMenuItem) {

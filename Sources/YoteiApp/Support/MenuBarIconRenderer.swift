@@ -15,13 +15,30 @@ enum YoteiMenuBarIcon {
     private static let statusBarHeight: CGFloat = 22
     private static let maxStackedTextWidth: CGFloat = 156
 
-    static func dateBadgeImage(forDay day: Int) -> NSImage {
+    static func dateBadgeImage(forDay day: Int, showUpdateDot: Bool = false) -> NSImage {
         let clampedDay = max(1, min(31, day))
         let symbol = NSImage(systemSymbolName: "\(clampedDay).calendar", accessibilityDescription: "Yotei")
             ?? NSImage(systemSymbolName: "calendar", accessibilityDescription: "Yotei")
             ?? NSImage()
-        let image = symbol.withSymbolConfiguration(baseConfiguration) ?? symbol
-        image.isTemplate = true
+        let base = symbol.withSymbolConfiguration(baseConfiguration) ?? symbol
+        if !showUpdateDot {
+            base.isTemplate = true
+            return base
+        }
+
+        let iconSize = base.size
+        let canvasSize = NSSize(width: ceil(iconSize.width + 2), height: statusBarHeight)
+        let image = NSImage(size: canvasSize, flipped: true) { _ in
+            let iconRect = NSRect(
+                x: 0,
+                y: (statusBarHeight - iconSize.height) / 2,
+                width: iconSize.width,
+                height: iconSize.height
+            )
+            drawTintedCalendarSymbol(day: clampedDay, in: iconRect, showUpdateDot: true)
+            return true
+        }
+        image.isTemplate = false
         return image
     }
 
@@ -34,7 +51,8 @@ enum YoteiMenuBarIcon {
     static func compositeStatusImage(
         day: Int,
         payload: MenuBarTickerEvent,
-        colorStyle: CalendarColorStyle
+        colorStyle: CalendarColorStyle,
+        showUpdateDot: Bool = false
     ) -> NSImage {
         let effectiveMode = resolvedRenderMode(for: payload)
         let clampedDay = max(1, min(31, day))
@@ -66,7 +84,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ))
+                ), showUpdateDot: showUpdateDot)
 
                 let dotX = iconSize.width + gapIconToDot
                 let dotRect = NSRect(
@@ -129,7 +147,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ))
+                ), showUpdateDot: showUpdateDot)
 
                 let dotX = iconSize.width + gapIconToDot
                 let dotRect = NSRect(
@@ -171,7 +189,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ))
+                ), showUpdateDot: showUpdateDot)
 
                 let dotRect = NSRect(
                     x: iconSize.width + gapIconToDot,
@@ -205,7 +223,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ))
+                ), showUpdateDot: showUpdateDot)
 
                 let pillX = iconSize.width + gapIconToPill
                 let pillRect = NSRect(
@@ -302,7 +320,7 @@ enum YoteiMenuBarIcon {
         return payload.event.calendarColor.adjusted(for: colorStyle, isDarkMode: isDark).nsColor
     }
 
-    private static func drawTintedCalendarSymbol(day: Int, in rect: NSRect) {
+    private static func drawTintedCalendarSymbol(day: Int, in rect: NSRect, showUpdateDot: Bool = false) {
         let paletteConfig = baseConfiguration.applying(
             NSImage.SymbolConfiguration(paletteColors: [NSColor.labelColor])
         )
@@ -311,6 +329,18 @@ enum YoteiMenuBarIcon {
             ?? NSImage()
         let tinted = raw.withSymbolConfiguration(paletteConfig) ?? raw
         tinted.draw(in: rect)
+
+        if showUpdateDot {
+            let dotSize: CGFloat = 5.0
+            let dotRect = NSRect(
+                x: rect.maxX - dotSize + 1.5,
+                y: max(0.5, rect.minY - 1.0),
+                width: dotSize,
+                height: dotSize
+            )
+            NSColor.controlAccentColor.setFill()
+            NSBezierPath(ovalIn: dotRect).fill()
+        }
     }
 
     private static func measureSingleLine(_ text: String, font: NSFont) -> NSSize {

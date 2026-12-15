@@ -74,13 +74,42 @@ struct GeneralSettingsView: View {
                     .disabled(!updateController.isConfiguredForAutoUpdates || !updateController.automaticallyChecksForUpdates)
 
                 HStack {
-                    Text("Version \(updateController.appVersionString)")
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Check for Updates…") {
-                        updateController.checkForUpdates()
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Version \(updateController.appVersionString)")
+                            .foregroundStyle(.secondary)
+
+                        if let available = updateController.availableUpdate {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.down.circle.fill")
+                                    .font(.system(size: 11))
+                                Text(
+                                    available.isDownloadedReadyToInstall
+                                        ? "Version \(available.version) is ready to install"
+                                        : "Version \(available.version) is available"
+                                )
+                                .font(.footnote)
+                            }
+                            .foregroundStyle(Color.accentColor)
+                        }
                     }
-                    .disabled(!updateController.canCheckForUpdates)
+
+                    Spacer()
+
+                    if updateController.hasAvailableUpdate {
+                        Button(
+                            updateController.availableUpdate?.isDownloadedReadyToInstall == true
+                                ? "Install Update…"
+                                : "Update Now…"
+                        ) {
+                            updateController.installOrCheckForUpdates()
+                        }
+                        .buttonStyle(.borderedProminent)
+                    } else {
+                        Button("Check for Updates…") {
+                            updateController.checkForUpdates()
+                        }
+                        .disabled(!updateController.canCheckForUpdates)
+                    }
                 }
             } header: {
                 Text("Updates")

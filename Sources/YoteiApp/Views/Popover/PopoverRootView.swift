@@ -19,6 +19,7 @@ enum PopoverLayout {
 
 struct PopoverRootView: View {
     let store: YoteiStore
+    var updateController: UpdateController? = nil
     let isMockMode: Bool
     let onOpenSettings: (SettingsTab) -> Void
 
@@ -100,6 +101,22 @@ struct PopoverRootView: View {
                 }
             )
 
+            if let updateController,
+               updateController.shouldShowUpdateBanner,
+               let available = updateController.availableUpdate {
+                Divider()
+
+                PopoverUpdateBannerView(
+                    update: available,
+                    onInstall: {
+                        updateController.installOrCheckForUpdates()
+                    },
+                    onDismiss: {
+                        updateController.dismissUpdateBanner()
+                    }
+                )
+            }
+
             Divider()
 
             PopoverFooterView(
@@ -107,5 +124,63 @@ struct PopoverRootView: View {
                 onOpenSettings: onOpenSettings
             )
         }
+    }
+}
+
+private struct PopoverUpdateBannerView: View {
+    let update: AvailableUpdate
+    let onInstall: () -> Void
+    let onDismiss: () -> Void
+
+    @State private var isHoveringDismiss = false
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(Color.accentColor)
+
+            Text(
+                update.isDownloadedReadyToInstall
+                    ? "Yotei \(update.version) ready to install"
+                    : "Yotei \(update.version) available"
+            )
+            .font(.system(size: 11.5, weight: .medium))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+
+            Spacer(minLength: 4)
+
+            Button(action: onInstall) {
+                Text(update.isDownloadedReadyToInstall ? "Install" : "Update")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 8)
+                    .frame(height: 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(Color.accentColor)
+                    )
+            }
+            .buttonStyle(.plain)
+
+            Button(action: onDismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 18, height: 18)
+                    .background(
+                        Circle()
+                            .fill(isHoveringDismiss ? Color.primary.opacity(0.10) : Color.clear)
+                    )
+            }
+            .buttonStyle(.plain)
+            .onHover { isHoveringDismiss = $0 }
+            .help("Dismiss until next check")
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 32)
+        .background(Color.accentColor.opacity(0.10))
     }
 }
