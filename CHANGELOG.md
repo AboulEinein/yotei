@@ -5,6 +5,13 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-15
+
+### Added
+
+- **Popover Transparency Control** — Added a **Popover transparency** slider (`0%–100%`) in **Settings → General → Calendar**, defaulting to `10%` (almost opaque for crisp legibility over bright wallpapers) with matching sticky day-header opacity.
+- **Gentle Sparkle 2 Update Indicators** — Background update checks now surface non-intrusive indicators instead of modal popups: a subtle `5 pt` accent dot on the menu bar icon, a dismissible 1-click **Install** banner in the popover, a highlighted right-click menu item, and an inline update note in **Settings → General → Updates**.
+
 ## [0.1.2] - 2026-12-15
 
 ### Added

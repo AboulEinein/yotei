@@ -1,5 +1,5 @@
 cask "yotei" do
-  version "0.1.2"
+  version "0.1.3"
   sha256 :no_check # Replace with the SHA256 of Yotei-#{version}-arm64.dmg from SHA256SUMS.txt
 
   url "https://github.com/AboulEinein/yotei/releases/download/v#{version}/Yotei-#{version}-arm64.dmg"
