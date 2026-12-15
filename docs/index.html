@@ -1,0 +1,2301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Yotei (予定) — Lightweight Native macOS Menu Bar Calendar</title>
+<meta name="description" content="A free, open-source, privacy-first native macOS menu bar calendar built in Swift 6 with Calendar Sets, compact two-line ticker, and screen-sharing privacy." />
+<link rel="icon" type="image/png" href="screenshots/app-icon.png" />
+
+<!-- Open Graph / Social Preview -->
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://abouleinein.github.io/yotei/" />
+<meta property="og:title" content="Yotei (予定) — Native macOS Menu Bar Calendar" />
+<meta property="og:description" content="Free, open-source Swift 6 macOS menu bar calendar with Calendar Sets, two-line stacked ticker, and strict screen-sharing privacy." />
+<meta property="og:image" content="https://abouleinein.github.io/yotei/social-preview.png" />
+<meta property="og:image:width" content="1280" />
+<meta property="og:image:height" content="640" />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:title" content="Yotei (予定) — Native macOS Menu Bar Calendar" />
+<meta name="twitter:description" content="Free, open-source Swift 6 macOS menu bar calendar with Calendar Sets, two-line stacked ticker, and strict screen-sharing privacy." />
+<meta name="twitter:image" content="https://abouleinein.github.io/yotei/social-preview.png" />
+
+<style>
+  :root {
+    --bg: #0b0e17;
+    --bg-elev: #121624;
+    --card: rgba(255, 255, 255, 0.045);
+    --card-border: rgba(255, 255, 255, 0.10);
+    --card-hover: rgba(255, 255, 255, 0.075);
+    --fg: #f4f6fb;
+    --fg-muted: rgba(244, 246, 251, 0.68);
+    --fg-dim: rgba(244, 246, 251, 0.45);
+    --accent: #3b82f6;
+    --accent-bright: #60a5fa;
+    --red: #ff453a;
+    --green: #32d74b;
+    --purple: #a855f7;
+    --orange: #ff9f0a;
+    --radius: 14px;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    scroll-behavior: smooth;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 560px at 82% 10%, rgba(59, 130, 246, 0.16), transparent 65%),
+      radial-gradient(640px 440px at 14% 12%, rgba(255, 69, 58, 0.09), transparent 65%),
+      radial-gradient(700px 480px at 50% 62%, rgba(168, 85, 247, 0.08), transparent 70%),
+      var(--bg);
+    overflow-x: hidden;
+  }
+
+  a { color: inherit; text-decoration: none; }
+
+  .container {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+  }
+
+  /* Navigation */
+  nav {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    background: rgba(11, 14, 23, 0.72);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  }
+
+  .nav-inner {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 700;
+    font-size: 17px;
+    letter-spacing: -0.02em;
+  }
+
+  .brand img {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+  }
+
+  .brand-jp {
+    font-weight: 500;
+    font-size: 13px;
+    color: var(--fg-dim);
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--fg-muted);
+  }
+
+  .nav-links a:hover { color: var(--fg); }
+
+  .nav-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    color: var(--fg);
+    padding: 7px 13px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.15s, border-color 0.15s;
+  }
+
+  .nav-cta:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+
+  /* Hero */
+  .hero {
+    padding: 52px 0 64px;
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.02fr) minmax(0, 1.08fr);
+    gap: 44px;
+    align-items: start;
+  }
+
+  .hero-copy,
+  .playground-shell,
+  .install-card,
+  .feat-card {
+    min-width: 0;
+  }
+
+  .hero-copy {
+    padding-top: 18px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.12);
+    border: 1px solid rgba(96, 165, 250, 0.26);
+    color: var(--accent-bright);
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 18px;
+  }
+
+  .eyebrow-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 8px rgba(50, 215, 75, 0.7);
+  }
+
+  h1 {
+    margin: 0 0 16px;
+    font-size: clamp(34px, 4.4vw, 50px);
+    line-height: 1.08;
+    letter-spacing: -0.035em;
+    font-weight: 800;
+  }
+
+  .gradient-text {
+    background: linear-gradient(135deg, #ffffff 10%, #a5c4ff 60%, #c4a7ff 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero-sub {
+    margin: 0 0 26px;
+    font-size: 16.5px;
+    line-height: 1.58;
+    color: var(--fg-muted);
+    max-width: 500px;
+  }
+
+  .cta-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+  }
+
+  .btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 12px 20px;
+    border-radius: 11px;
+    background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+    color: #fff;
+    font-size: 14.5px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+    transition: transform 0.14s, box-shadow 0.14s;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 28px rgba(37, 99, 235, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  }
+
+  .btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 18px;
+    border-radius: 11px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    color: var(--fg);
+    font-size: 14.5px;
+    font-weight: 600;
+    transition: background 0.14s, border-color 0.14s;
+  }
+
+  .btn-secondary:hover {
+    background: var(--card-hover);
+    border-color: rgba(255, 255, 255, 0.20);
+  }
+
+  .brew-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    max-width: 470px;
+    padding: 10px 12px 10px 14px;
+    border-radius: 11px;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    margin-bottom: 14px;
+    min-width: 0;
+  }
+
+  .brew-cmd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .brew-prompt { color: var(--green); font-weight: 700; user-select: none; }
+
+  .copy-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--fg);
+    font: 600 11.5px/1 var(--font-sans);
+    padding: 6px 10px;
+    border-radius: 7px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.15s;
+  }
+
+  .copy-btn:hover { background: rgba(255, 255, 255, 0.15); }
+  .copy-btn.copied {
+    background: rgba(50, 215, 75, 0.22);
+    border-color: rgba(50, 215, 75, 0.45);
+    color: #86efac;
+  }
+
+  .hero-meta {
+    font-size: 12.5px;
+    color: var(--fg-dim);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  .hero-hints {
+    margin-top: 26px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.035);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    max-width: 470px;
+  }
+
+  .hero-hints-title {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--accent-bright);
+    margin: 0 0 8px;
+  }
+
+  .hero-hints ul {
+    margin: 0;
+    padding-left: 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--fg-muted);
+  }
+
+  .hero-hints kbd {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.10);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--fg);
+  }
+
+  /* =========================================================
+     INTERACTIVE MACOS DESKTOP & LIVE YOTEI SIMULATOR
+     ========================================================= */
+  .playground-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .mac-stage {
+    position: relative;
+    border-radius: 18px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.58), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+    background:
+      radial-gradient(460px 320px at 20% 25%, rgba(88, 101, 242, 0.42), transparent 70%),
+      radial-gradient(420px 340px at 85% 75%, rgba(16, 185, 129, 0.30), transparent 70%),
+      radial-gradient(360px 280px at 78% 15%, rgba(236, 72, 153, 0.25), transparent 70%),
+      linear-gradient(160deg, #0f172a 0%, #171d36 52%, #0e1e2b 100%);
+    min-height: 676px;
+    display: flex;
+    flex-direction: column;
+    transition: background 0.25s;
+  }
+
+  .mac-stage.light-stage {
+    background:
+      radial-gradient(460px 320px at 20% 25%, rgba(96, 165, 250, 0.45), transparent 70%),
+      radial-gradient(420px 340px at 85% 75%, rgba(52, 211, 153, 0.35), transparent 70%),
+      radial-gradient(360px 280px at 78% 15%, rgba(244, 114, 182, 0.28), transparent 70%),
+      linear-gradient(160deg, #dbeafe 0%, #ede9fe 52%, #d1fae5 100%);
+  }
+
+  /* Simulated macOS Menu Bar */
+  .mac-menubar {
+    height: 30px;
+    padding: 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(20, 22, 32, 0.68);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+    color: rgba(255, 255, 255, 0.94);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    user-select: none;
+    z-index: 10;
+  }
+
+  .mac-stage.light-stage .mac-menubar {
+    background: rgba(248, 250, 255, 0.72);
+    border-bottom-color: rgba(0, 0, 0, 0.08);
+    color: rgba(15, 18, 26, 0.90);
+  }
+
+  .mb-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-weight: 500;
+    opacity: 0.85;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .mb-left strong { font-weight: 700; }
+
+  .mb-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  /* Live Yotei Status Item Button */
+  .yotei-status-btn {
+    appearance: none;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.16);
+    color: inherit;
+    font: 500 12.5px/1 var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.14s;
+  }
+
+  .mac-stage.light-stage .yotei-status-btn {
+    background: rgba(0, 0, 0, 0.09);
+  }
+
+  .yotei-status-btn:hover {
+    background: rgba(255, 255, 255, 0.24);
+  }
+
+  .mac-stage.light-stage .yotei-status-btn:hover {
+    background: rgba(0, 0, 0, 0.14);
+  }
+
+  .yotei-status-btn.closed {
+    background: transparent;
+  }
+
+  .cal-glyph {
+    position: relative;
+    width: 15px;
+    height: 15px;
+    border: 1.4px solid currentColor;
+    border-radius: 3.2px;
+    display: inline-flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 0.5px;
+    flex-shrink: 0;
+  }
+
+  .cal-glyph::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3.5px;
+    background: currentColor;
+  }
+
+  .cal-glyph span {
+    font-size: 8.5px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+  }
+
+  .mb-dot {
+    width: 6.5px;
+    height: 6.5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .mb-stacked {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    line-height: 1.05;
+  }
+
+  .mb-stacked-top {
+    font-size: 9.5px;
+    font-weight: 600;
+    max-width: 112px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mb-stacked-sub {
+    font-size: 8.5px;
+    font-weight: 500;
+    opacity: 0.76;
+  }
+
+  .mb-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 1.5px 5.5px;
+    border-radius: 4.5px;
+    background: rgba(168, 85, 247, 0.30);
+    border: 0.75px solid rgba(168, 85, 247, 0.45);
+    color: #e9ccff;
+  }
+
+  .mac-stage.light-stage .mb-pill {
+    background: rgba(147, 51, 234, 0.16);
+    border-color: rgba(147, 51, 234, 0.30);
+    color: #6b21a8;
+  }
+
+  .mb-pill.live {
+    background: rgba(50, 215, 75, 0.28);
+    border-color: rgba(50, 215, 75, 0.45);
+    color: #86efac;
+  }
+
+  .mac-stage.light-stage .mb-pill.live {
+    background: rgba(22, 163, 74, 0.16);
+    border-color: rgba(22, 163, 74, 0.30);
+    color: #15803d;
+  }
+
+  .mb-sys {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    opacity: 0.85;
+  }
+
+  /* Desktop Stage Body + Popover Anchor */
+  .mac-desktop {
+    flex: 1;
+    padding: 12px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    position: relative;
+  }
+
+  /* Popover Arrow + Window */
+  .popover-wrap {
+    position: relative;
+    width: 320px;
+    max-width: 100%;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    transform-origin: top center;
+  }
+
+  .popover-wrap.hidden {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+    pointer-events: none;
+  }
+
+  .popover-caret {
+    width: 14px;
+    height: 14px;
+    background: #232428;
+    border-left: 1px solid rgba(255, 255, 255, 0.14);
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    transform: rotate(45deg);
+    position: absolute;
+    top: -7px;
+    right: 54px;
+    z-index: 1;
+  }
+
+  .mac-stage.light-stage .popover-caret {
+    background: #f5f5f7;
+    border-color: rgba(0, 0, 0, 0.10);
+  }
+
+  .yotei-popover {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    height: 608px;
+    border-radius: 13px;
+    background: rgba(33, 34, 38, 0.94);
+    backdrop-filter: blur(28px);
+    -webkit-backdrop-filter: blur(28px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.56);
+    color: rgba(255, 255, 255, 0.94);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mac-stage.light-stage .yotei-popover {
+    background: rgba(246, 246, 248, 0.95);
+    border-color: rgba(0, 0, 0, 0.12);
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+    color: rgba(18, 20, 24, 0.94);
+  }
+
+  /* Popover Header */
+  .pop-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 11px 12px 7px 14px;
+    flex-shrink: 0;
+  }
+
+  .pop-month-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+
+  .pop-year {
+    font-weight: 400;
+    opacity: 0.52;
+    margin-left: 5px;
+  }
+
+  .pop-nav-btns {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pop-today-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: #ff453a;
+    font: 600 11.5px/1 var(--font-sans);
+    padding: 4px 6px;
+    border-radius: 5px;
+    cursor: pointer;
+  }
+
+  .pop-today-btn:hover { background: rgba(255, 69, 58, 0.12); }
+
+  .pop-chevron {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.72;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  .pop-chevron:hover {
+    opacity: 1;
+    background: rgba(128, 128, 128, 0.18);
+  }
+
+  /* Decoupled Pinned Next Up Banner */
+  .nextup-banner {
+    margin: 0 10px 6px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .mac-stage.light-stage .nextup-banner {
+    background: rgba(0, 0, 0, 0.045);
+    border-color: rgba(0, 0, 0, 0.07);
+  }
+
+  .nextup-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .nextup-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    opacity: 0.62;
+  }
+
+  .nextup-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .join-btn {
+    appearance: none;
+    border: none;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font: 600 11.5px/1 var(--font-sans);
+    color: #fff;
+    background: #0a84ff;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .join-btn.live { background: #30d158; color: #05220e; }
+  .join-btn:hover { filter: brightness(1.1); }
+
+  /* Month Grid */
+  .month-grid-wrap {
+    padding: 2px 10px 8px;
+    flex-shrink: 0;
+  }
+
+  .weekday-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    opacity: 0.52;
+    margin-bottom: 3px;
+  }
+
+  .weekday-row .today-wd {
+    color: #ff453a;
+    opacity: 1;
+  }
+
+  .week-row {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    border-radius: 7px;
+    padding: 1px 0;
+  }
+
+  .week-row.active-week {
+    background: rgba(255, 255, 255, 0.07);
+  }
+
+  .mac-stage.light-stage .week-row.active-week {
+    background: rgba(0, 0, 0, 0.055);
+  }
+
+  .day-cell {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: inherit;
+    height: 29px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 1.5px;
+    cursor: pointer;
+    border-radius: 6px;
+    padding: 0;
+  }
+
+  .day-cell:hover { background: rgba(128, 128, 128, 0.14); }
+
+  .day-num {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 500;
+    line-height: 1;
+  }
+
+  .day-cell.out-month .day-num { opacity: 0.36; }
+
+  .day-cell.is-today .day-num {
+    color: #ff453a;
+    font-weight: 700;
+  }
+
+  .day-cell.is-today.is-selected .day-num {
+    background: #ff453a;
+    color: #fff;
+  }
+
+  .day-cell.is-selected:not(.is-today) .day-num {
+    background: rgba(255, 255, 255, 0.22);
+    font-weight: 700;
+  }
+
+  .mac-stage.light-stage .day-cell.is-selected:not(.is-today) .day-num {
+    background: rgba(0, 0, 0, 0.14);
+  }
+
+  .day-dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 4px;
+  }
+
+  .day-dot {
+    width: 3.5px;
+    height: 3.5px;
+    border-radius: 50%;
+  }
+
+  .pop-divider {
+    height: 1px;
+    background: rgba(255, 255, 255, 0.09);
+    flex-shrink: 0;
+  }
+
+  .mac-stage.light-stage .pop-divider {
+    background: rgba(0, 0, 0, 0.08);
+  }
+
+  /* Scrollable Agenda with Sticky Day Headers */
+  .agenda-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 0 10px;
+    position: relative;
+  }
+
+  .agenda-scroll::-webkit-scrollbar { width: 5px; }
+  .agenda-scroll::-webkit-scrollbar-thumb {
+    background: rgba(128, 128, 128, 0.30);
+    border-radius: 99px;
+  }
+
+  .day-section-header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    padding: 7px 14px 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    background: rgba(33, 34, 38, 0.96);
+    backdrop-filter: blur(10px);
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+
+  .mac-stage.light-stage .day-section-header {
+    background: rgba(246, 246, 248, 0.96);
+  }
+
+  .day-section-header.today-hdr .day-primary { color: #ff453a; }
+  .day-section-header .day-secondary { font-weight: 500; opacity: 0.55; }
+
+  .allday-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding: 2px 14px 5px;
+  }
+
+  .allday-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 5px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #fff;
+    cursor: pointer;
+    border: none;
+  }
+
+  .allday-pill:hover { filter: brightness(1.1); }
+
+  .birthday-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 2px 14px 5px;
+    align-items: flex-start;
+  }
+
+  .event-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 5px 14px;
+    cursor: pointer;
+    position: relative;
+    transition: background 0.12s;
+  }
+
+  .event-row:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .mac-stage.light-stage .event-row:hover {
+    background: rgba(0, 0, 0, 0.045);
+  }
+
+  .event-row.past { opacity: 0.45; }
+  .event-row.declined { opacity: 0.52; }
+  .event-row.declined .ev-title { text-decoration: line-through; }
+
+  .ev-marker {
+    width: 14px;
+    padding-top: 2px;
+    display: flex;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 11px;
+  }
+
+  .ev-marker-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    margin-top: 2px;
+  }
+
+  .ev-marker-check {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1.6px solid;
+    margin-top: 1px;
+  }
+
+  .ev-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ev-top {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0.64;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .ev-badge-now {
+    color: #30d158;
+    opacity: 1;
+    font-weight: 700;
+  }
+
+  .ev-cal-tag {
+    display: none;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .event-row:hover .ev-cal-tag {
+    display: inline;
+    opacity: 0.85;
+  }
+
+  .ev-title {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.25;
+    margin-top: 1px;
+  }
+
+  .ev-title.live-title { font-weight: 700; }
+
+  .ev-loc {
+    font-size: 11px;
+    opacity: 0.54;
+    margin-top: 1px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .ev-join-slot {
+    align-self: center;
+    flex-shrink: 0;
+  }
+
+  .ev-join-hover {
+    opacity: 0;
+    transition: opacity 0.12s;
+  }
+
+  .event-row:hover .ev-join-hover { opacity: 1; }
+
+  /* Event Detail View inside Popover */
+  .detail-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .detail-header {
+    padding: 9px 12px;
+    display: flex;
+    align-items: center;
+  }
+
+  .detail-back {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: 500 12.5px/1 var(--font-sans);
+    padding: 5px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .detail-back:hover { background: rgba(128, 128, 128, 0.16); }
+
+  .detail-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .detail-title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0;
+  }
+
+  .detail-cal {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    opacity: 0.68;
+    margin-top: 4px;
+  }
+
+  .detail-block-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    opacity: 0.5;
+    margin-bottom: 3px;
+  }
+
+  .detail-block-val {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+
+  .detail-notes {
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: rgba(128, 128, 128, 0.12);
+    font-size: 12px;
+    line-height: 1.45;
+    white-space: pre-line;
+  }
+
+  .detail-footer {
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Popover Footer */
+  .pop-footer {
+    height: 36px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+  }
+
+  .pop-footer-icon {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: inherit;
+    opacity: 0.65;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .pop-footer-icon:hover {
+    opacity: 1;
+    background: rgba(128, 128, 128, 0.18);
+  }
+
+  .set-picker-wrap {
+    position: relative;
+  }
+
+  .set-pill-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font: 500 12px/1 var(--font-sans);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .mac-stage.light-stage .set-pill-btn {
+    border-color: rgba(0, 0, 0, 0.10);
+    background: rgba(0, 0, 0, 0.05);
+  }
+
+  .set-pill-btn:hover { background: rgba(128, 128, 128, 0.20); }
+
+  .set-menu {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    min-width: 175px;
+    padding: 4px;
+    border-radius: 9px;
+    background: #2b2c31;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    display: none;
+    flex-direction: column;
+    gap: 1px;
+    z-index: 20;
+  }
+
+  .mac-stage.light-stage .set-menu {
+    background: #ffffff;
+    border-color: rgba(0, 0, 0, 0.12);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+  }
+
+  .set-menu.open { display: flex; }
+
+  .set-menu-item {
+    appearance: none;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font: 500 12px/1 var(--font-sans);
+    padding: 6px 8px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .set-menu-item:hover,
+  .set-menu-item.active {
+    background: #0a84ff;
+    color: #fff;
+  }
+
+  /* Interactive Controls Deck under macOS Stage */
+  .sim-deck {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .sim-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .sim-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--fg-dim);
+    margin-right: 4px;
+  }
+
+  .chip-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    background: rgba(255, 255, 255, 0.04);
+    color: var(--fg-muted);
+    font: 500 11.5px/1 var(--font-sans);
+    padding: 5.5px 9px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.14s, color 0.14s, border-color 0.14s;
+  }
+
+  .chip-btn:hover {
+    color: var(--fg);
+    background: rgba(255, 255, 255, 0.09);
+  }
+
+  .chip-btn.active {
+    background: rgba(59, 130, 246, 0.22);
+    border-color: rgba(96, 165, 250, 0.55);
+    color: #fff;
+  }
+
+  .chip-btn.privacy-on {
+    background: rgba(255, 159, 10, 0.22);
+    border-color: rgba(255, 159, 10, 0.55);
+    color: #ffd58a;
+  }
+
+  /* Toast notification inside stage */
+  .stage-toast {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    background: rgba(15, 18, 28, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    padding: 7px 12px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s, transform 0.18s;
+    z-index: 30;
+    white-space: nowrap;
+  }
+
+  .stage-toast.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  /* Features Section */
+  section.section {
+    padding: 56px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  }
+
+  .section-head {
+    max-width: 620px;
+    margin-bottom: 30px;
+  }
+
+  .section-head h2 {
+    margin: 0 0 8px;
+    font-size: clamp(24px, 3vw, 34px);
+    letter-spacing: -0.03em;
+    font-weight: 750;
+  }
+
+  .section-head p {
+    margin: 0;
+    font-size: 15.5px;
+    line-height: 1.55;
+    color: var(--fg-muted);
+  }
+
+  .bento-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .feat-card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .feat-card:hover {
+    background: var(--card-hover);
+    border-color: rgba(255, 255, 255, 0.18);
+  }
+
+  .feat-icon {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(96, 165, 250, 0.25);
+    margin-bottom: 4px;
+  }
+
+  .feat-card h3 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+  }
+
+  .feat-card p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--fg-muted);
+  }
+
+  /* Install Section */
+  .install-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 18px;
+  }
+
+  .install-card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+
+  .install-card h3 {
+    margin: 0 0 8px;
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  .install-card p {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--fg-muted);
+  }
+
+  .gatekeeper-note {
+    background: rgba(255, 159, 10, 0.08);
+    border: 1px solid rgba(255, 159, 10, 0.25);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--fg-muted);
+  }
+
+  .gatekeeper-note strong { color: var(--fg); }
+
+  .gatekeeper-note code {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    background: rgba(0, 0, 0, 0.4);
+    color: #fff;
+  }
+
+  footer {
+    border-top: 1px solid rgba(255, 255, 255, 0.07);
+    padding: 28px 0 42px;
+    font-size: 13px;
+    color: var(--fg-dim);
+  }
+
+  .footer-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .footer-links {
+    display: flex;
+    gap: 18px;
+  }
+
+  .footer-links a:hover { color: var(--fg); }
+
+  @media (max-width: 960px) {
+    .hero-grid { grid-template-columns: 1fr; gap: 32px; }
+    .bento-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .install-grid { grid-template-columns: 1fr; }
+  }
+
+  @media (max-width: 600px) {
+    .container { padding: 0 16px; }
+    .nav-links { display: none; }
+    .bento-grid { grid-template-columns: 1fr; }
+    .mb-left { display: none; }
+    .mac-desktop { padding: 12px 10px 16px; }
+    .popover-caret { right: 50%; margin-right: -7px; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="container nav-inner">
+    <a class="brand" href="#">
+      <img src="screenshots/app-icon.png" alt="Yotei icon" />
+      <span>Yotei <span class="brand-jp">予定</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="#playground">Try Live</a>
+      <a href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <a class="nav-cta" id="nav-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">
+      Download DMG
+    </a>
+  </div>
+</nav>
+
+<main>
+  <section class="hero" id="playground">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <div class="eyebrow">
+          <span class="eyebrow-dot"></span>
+          <span id="version-badge">v0.1.2 · Free &amp; Open Source · macOS 15+</span>
+        </div>
+
+        <h1>
+          <span class="gradient-text">Your calendar in the menu bar</span> — without the subscription.
+        </h1>
+
+        <p class="hero-sub">
+          Yotei is a lightweight, privacy-first native Swift 6 menu bar calendar with
+          <strong>Calendar Sets</strong>, a compact <strong>two-line stacked ticker</strong>,
+          and strict <strong>screen-sharing privacy</strong>. Zero telemetry. Zero cloud accounts.
+        </p>
+
+        <div class="cta-row">
+          <a class="btn-primary" id="hero-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path d="M8 2v8m0 0l-3-3m3 3l3-3M2.5 12.5h11" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span id="download-label">Download for macOS</span>
+          </a>
+          <a class="btn-secondary" href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/>
+            </svg>
+            Star on GitHub
+          </a>
+        </div>
+
+        <div class="brew-box">
+          <div class="brew-cmd">
+            <span class="brew-prompt">$</span>
+            <span>brew install --cask abouleinein/tap/yotei</span>
+          </div>
+          <button class="copy-btn" data-copy="brew install --cask abouleinein/tap/yotei">Copy</button>
+        </div>
+
+        <div class="hero-meta">
+          <span>Apple Silicon (macOS 15+)</span>
+          <span>·</span>
+          <span>MIT License</span>
+          <span>·</span>
+          <span>Sparkle 2 Auto-Updates</span>
+        </div>
+
+        <div class="hero-hints">
+          <div class="hero-hints-title">Try it live right here →</div>
+          <ul>
+            <li>Switch <strong>Menu Bar Style</strong> below the preview to watch the menu bar shrink in real time.</li>
+            <li>Keep Menu Bar pinned to <strong>Work</strong> and switch the popover set to <strong>Personal</strong> (<kbd>4</kbd>) to see the decoupled <em>Next Up</em> banner.</li>
+            <li>Scroll the agenda for <strong>sticky day headers</strong> + scroll-synced calendar highlight, or click any event to inspect details.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Interactive macOS Menu Bar + Live Popover Playground -->
+      <div class="playground-shell">
+        <div class="mac-stage" id="mac-stage">
+          <div class="mac-menubar">
+            <div class="mb-left">
+              <span></span>
+              <strong>Finder</strong>
+              <span>File</span>
+              <span>Edit</span>
+              <span>View</span>
+            </div>
+            <div class="mb-right">
+              <button class="yotei-status-btn" id="yotei-status-btn" title="Click to toggle Yotei popover"></button>
+              <div class="mb-sys">
+                <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 12.2a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6zm0-3.2c1.6 0 3 .65 4 1.7l-1.1 1.1A4.1 4.1 0 0 0 8 10.6a4.1 4.1 0 0 0-2.9 1.2L4 10.7A5.6 5.6 0 0 1 8 9zm0-3.2c2.5 0 4.75 1 6.4 2.65l-1.1 1.1A7.5 7.5 0 0 0 8 7.4a7.5 7.5 0 0 0-5.3 2.15l-1.1-1.1A9.1 9.1 0 0 1 8 5.8z"/></svg>
+                <span>Tue 10:15</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mac-desktop">
+            <div class="popover-wrap" id="popover-wrap">
+              <div class="popover-caret"></div>
+              <div class="yotei-popover" id="yotei-popover"></div>
+            </div>
+            <div class="stage-toast" id="stage-toast"></div>
+          </div>
+        </div>
+
+        <!-- Interactive Simulator Controls -->
+        <div class="sim-deck">
+          <div class="sim-row">
+            <span class="sim-label">Menu Bar Style</span>
+            <button class="chip-btn active" data-style="stacked">Two-Line Stacked</button>
+            <button class="chip-btn" data-style="autoCompact">Auto-Compact</button>
+            <button class="chip-btn" data-style="compactInline">Compact</button>
+            <button class="chip-btn" data-style="countdownOnly">Countdown</button>
+            <button class="chip-btn" data-style="dotBadge">Dot + Badge</button>
+            <button class="chip-btn" data-style="fullInline">Full</button>
+          </div>
+          <div class="sim-row">
+            <span class="sim-label">Menu Bar Source</span>
+            <button class="chip-btn active" data-pin="work">Pinned: Work</button>
+            <button class="chip-btn" data-pin="follow">Same as Popover</button>
+            <span class="sim-label" style="margin-left:8px;">Controls</span>
+            <button class="chip-btn" id="btn-privacy">Privacy Mode: Off</button>
+            <button class="chip-btn" id="btn-theme">Light Mode</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Features Bento -->
+  <section class="section" id="features">
+    <div class="container">
+      <div class="section-head">
+        <h2>Everything you actually use, none of the bloat.</h2>
+        <p>Built from scratch with Swift 6, SwiftUI, AppKit, and EventKit — reads your existing Apple Calendar accounts locally with instant startup.</p>
+      </div>
+
+      <div class="bento-grid">
+        <div class="feat-card">
+          <div class="feat-icon">🗂️</div>
+          <h3>Calendar Sets (⌘1–⌘9)</h3>
+          <p>Group calendars across iCloud, Google, Exchange, and CalDAV into focused views like <em>Work</em>, <em>Personal</em>, or <em>Work + Personal</em>. Drag to reorder and switch instantaneously.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">🛡️</div>
+          <h3>Decoupled Screen-Sharing Privacy</h3>
+          <p>Pin your menu bar ticker to <em>Work</em> while browsing <em>Personal</em> — it never falls back to other calendars. Automatically hides event text during display mirroring or Screen Sharing.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">📐</div>
+          <h3>6 Compact Menu Bar Styles</h3>
+          <p>Defaults to a crisp <strong>Two-Line Stacked</strong> widget (~50% narrower than classic tickers) so upcoming meetings don't vanish behind your MacBook notch.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">📅</div>
+          <h3>Sticky Headers &amp; Synced Grid</h3>
+          <p>Scroll through 14 days of events with pinned day headers that smoothly update the highlighted date and active week band in the month grid above.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">🎥</div>
+          <h3>One-Click Meeting Join (⌘J)</h3>
+          <p>Automatically detects Zoom, Google Meet, Microsoft Teams, Webex, and FaceTime links across URLs, locations, and notes with prominent Join buttons for live calls.</p>
+        </div>
+
+        <div class="feat-card">
+          <div class="feat-icon">⚡</div>
+          <h3>100% Native + Sparkle 2</h3>
+          <p>Zero Electron, zero web views, zero cloud sync accounts. Includes per-account/per-calendar SF Symbol icons, Reminders checkboxes, and Ed25519-signed Sparkle updates.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Install Section -->
+  <section class="section" id="install">
+    <div class="container">
+      <div class="section-head">
+        <h2>Install in seconds</h2>
+        <p>Requires macOS 15.0 (Sequoia) or later on Apple Silicon.</p>
+      </div>
+
+      <div class="install-grid">
+        <div class="install-card">
+          <h3>Option 1: Homebrew Cask</h3>
+          <p>Recommended if you already use Homebrew — installs straight to <code>/Applications</code> and upgrades cleanly.</p>
+          <div class="brew-box" style="margin-bottom:0;max-width:100%;">
+            <div class="brew-cmd">
+              <span class="brew-prompt">$</span>
+              <span>brew install --cask abouleinein/tap/yotei</span>
+            </div>
+            <button class="copy-btn" data-copy="brew install --cask abouleinein/tap/yotei">Copy</button>
+          </div>
+        </div>
+
+        <div class="install-card">
+          <h3>Option 2: Direct Download</h3>
+          <p>Grab the latest universal-style Apple Silicon disk image from GitHub Releases and drag <strong>Yotei.app</strong> to Applications.</p>
+          <div class="cta-row" style="margin-bottom:0;">
+            <a class="btn-primary" id="install-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">
+              Download Latest DMG
+            </a>
+            <a class="btn-secondary" href="https://github.com/AboulEinein/yotei/releases" target="_blank" rel="noopener">
+              All Releases
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="gatekeeper-note">
+        <strong>First-launch Gatekeeper note:</strong> Because Yotei is free and open-source, prebuilt GitHub Releases are ad-hoc signed rather than notarized with a paid Apple Developer ID. On first launch, macOS will show a verification warning — click <strong>Done</strong>, open <strong>System Settings → Privacy &amp; Security</strong>, scroll down, and click <strong>Open Anyway</strong> (or run <code>xattr -cr /Applications/Yotei.app</code> once in Terminal). All source code is MIT-licensed and auditable on GitHub.
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="container footer-inner">
+    <span>Yotei (予定) · MIT License · Built natively in Swift 6 for macOS</span>
+    <div class="footer-links">
+      <a href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/AboulEinein/yotei/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/AboulEinein/homebrew-tap" target="_blank" rel="noopener">Homebrew Tap</a>
+      <a href="https://github.com/AboulEinein/yotei/issues" target="_blank" rel="noopener">Issues</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* =========================================================
+   LIVE YOTEI INTERACTIVE SIMULATOR DATA & ENGINE
+   ========================================================= */
+const CALENDARS = {
+  eng:       { id: "eng",       name: "Engineering",  account: "Google (Work)", color: "#2dd4bf", icon: "💻" },
+  product:   { id: "product",   name: "Product Team", account: "Google (Work)", color: "#a855f7", icon: "💼" },
+  exec:      { id: "exec",      name: "Leadership",   account: "Google (Work)", color: "#6366f1", icon: "💼" },
+  clients:   { id: "clients",   name: "Client Syncs", account: "Google (Work)", color: "#f97316", icon: "💼" },
+  personal:  { id: "personal",  name: "Personal",     account: "iCloud",        color: "#3b82f6", icon: "🏠" },
+  family:    { id: "family",    name: "Family",       account: "iCloud",        color: "#22c55e", icon: "♥"  },
+  reminders: { id: "reminders", name: "Reminders",    account: "iCloud",        color: "#ef4444", icon: "☐", isReminder: true },
+  birthdays: { id: "birthdays", name: "Birthdays",    account: "iCloud",        color: "#ec4899", icon: "🎂" }
+};
+
+const SETS = [
+  { id: "all",          name: "All Calendars",   key: "1", calIds: Object.keys(CALENDARS), dots: ["#2dd4bf", "#a855f7", "#3b82f6"] },
+  { id: "workPersonal", name: "Work + Personal", key: "2", calIds: ["eng","product","exec","clients","personal","family","reminders","birthdays"], dots: ["#3b82f6", "#22c55e", "#ec4899"] },
+  { id: "work",         name: "Work",            key: "3", calIds: ["eng","product","exec","clients"], dots: ["#2dd4bf", "#a855f7", "#f97316"] },
+  { id: "personal",     name: "Personal",        key: "4", calIds: ["personal","family","reminders","birthdays"], dots: ["#3b82f6", "#22c55e", "#ec4899"] }
+];
+
+// December 2026 schedule (Today = Tue, Dec 15, 10:15 AM)
+const TODAY_DAY = 15;
+const EVENTS = [
+  { id: "offsite", day: 15, cal: "exec", title: "Q4 Offsite Planning", allDay: true, time: "All Day", notes: "Quarterly roadmap alignment with engineering and design leads." },
+  { id: "standup", day: 15, cal: "eng", title: "Morning Standup", time: "8:45–9:15 AM", state: "past", video: "Google Meet", meetingUrl: "https://meet.google.com/abc-defg-hij", attendees: ["You (Accepted)", "Elena Vance (Accepted)", "Marcus Chen (Accepted)"], notes: "Quick daily engineering sync." },
+  { id: "arch", day: 15, cal: "eng", title: "Architecture Deep Dive", time: "9:55–10:40 AM", state: "live", badge: "Now", countdownShort: "25m", stackedSub: "Now · 25m left", fullCountdown: "now · 25m left", video: "Google Meet", meetingUrl: "https://meet.google.com/yotei-arch", attendees: ["You (Accepted)", "Maya Lin (Accepted)", "Liam O'Connor (Accepted)"], notes: "Reviewing EventKit caching and multi-day span performance." },
+  { id: "design", day: 15, cal: "product", title: "Design Review", time: "10:29–11:14 AM", state: "imminent", badge: "in 14m", countdownShort: "14m", stackedSub: "in 14m", fullCountdown: "in 14m", video: "Zoom", meetingUrl: "https://acme.zoom.us/j/94827163542", attendees: ["You (Accepted)", "Maya Lin (Accepted)", "Liam O'Connor (Accepted)", "Sofia Morales (Pending)"], notes: "Agenda:\n1. Two-line stacked menu bar typography\n2. Screen-sharing privacy polish" },
+  { id: "townhall", day: 15, cal: "exec", title: "Optional Company Town Hall", time: "11:20 AM–12:20 PM", state: "upcoming", declined: true, notes: "Recording will be shared afterward." },
+  { id: "client", day: 15, cal: "clients", title: "Client Roadmap Sync", time: "12:30–1:15 PM", state: "upcoming", video: "Zoom", meetingUrl: "https://acme.zoom.us/j/772019283", attendees: ["You (Accepted)", "Alex Rivera (Accepted)"], notes: "Walk through Q1 milestones and delivery timeline." },
+  { id: "passport", day: 15, cal: "reminders", title: "Renew passport appointment", time: "1:00 PM", state: "upcoming", isReminder: true, notes: "Bring old passport and confirmation PDF." },
+  { id: "dinner", day: 15, cal: "personal", title: "Dinner with Sarah", time: "2:15–3:45 PM", state: "upcoming", location: "Nopa, 560 Divisadero St", notes: "Table reserved under Sarah." },
+
+  { id: "elena11", day: 16, cal: "exec", title: "1:1 with Elena", time: "10:00–10:30 AM", state: "upcoming", video: "Google Meet", meetingUrl: "https://meet.google.com/elena-11", notes: "Sprint retrospective and Q1 goals." },
+  { id: "pediatrician", day: 16, cal: "family", title: "Pediatrician Checkup", time: "2:30–3:30 PM", state: "upcoming", location: "UCSF Mission Bay", notes: "Routine annual checkup." },
+
+  { id: "liam-bday", day: 17, cal: "birthdays", title: "Liam's Birthday", allDay: true, isBirthday: true, time: "All Day", notes: "Send birthday wishes!" },
+  { id: "maya-bday", day: 17, cal: "birthdays", title: "Maya's Birthday", allDay: true, isBirthday: true, time: "All Day", notes: "Team birthday card in #design." },
+  { id: "sprint", day: 17, cal: "product", title: "Sprint Planning", time: "11:00 AM–12:00 PM", state: "upcoming", video: "Zoom", meetingUrl: "https://acme.zoom.us/j/11223344", notes: "Finalize backlog priorities." },
+
+  { id: "demo", day: 18, cal: "clients", title: "Partner Integration Demo", time: "1:30–2:15 PM", state: "upcoming", video: "Zoom", meetingUrl: "https://acme.zoom.us/j/88442211", notes: "Live walkthrough of native Swift 6 performance." },
+  { id: "mom", day: 18, cal: "personal", title: "FaceTime with Mom", time: "6:00–6:45 PM", state: "upcoming", video: "FaceTime", meetingUrl: "https://facetime.apple.com", notes: "Catch up on weekend plans." },
+
+  { id: "climb", day: 20, cal: "personal", title: "Climbing Gym", time: "6:30–8:00 PM", state: "upcoming", location: "Mission Cliffs", notes: "Bouldering session with friends." }
+];
+
+const state = {
+  popoverOpen: true,
+  activeSetId: "workPersonal",
+  menuBarPin: "work", // "work" or "follow"
+  tickerStyle: "stacked",
+  privacyMode: false,
+  lightMode: false,
+  selectedDay: 15,
+  scrollHighlightDay: null,
+  selectedEventId: null,
+  setMenuOpen: false
+};
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById("stage-toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2200);
+}
+
+function getSet(id) {
+  return SETS.find(s => s.id === id) || SETS[0];
+}
+
+function getMenuBarEvent() {
+  const sourceSet = state.menuBarPin === "work" ? getSet("work") : getSet(state.activeSetId);
+  // Priority: imminent <= 15m ("Design Review") beats live ("Architecture Deep Dive") — matches real ScheduleEngine!
+  const eligible = EVENTS.filter(e => !e.allDay && !e.declined && e.day === TODAY_DAY && e.state !== "past" && sourceSet.calIds.includes(e.cal));
+  const imminent = eligible.find(e => e.state === "imminent");
+  if (imminent) return imminent;
+  const live = eligible.find(e => e.state === "live");
+  if (live) return live;
+  return eligible[0] || null;
+}
+
+function isDecoupledBannerVisible() {
+  if (state.menuBarPin !== "work") return false;
+  const mbEvent = getMenuBarEvent();
+  if (!mbEvent) return false;
+  const activeSet = getSet(state.activeSetId);
+  return !activeSet.calIds.includes(mbEvent.cal);
+}
+
+function renderStatusItem() {
+  const btn = document.getElementById("yotei-status-btn");
+  btn.classList.toggle("closed", !state.popoverOpen);
+  const calIcon = `<span class="cal-glyph"><span>15</span></span>`;
+
+  if (state.privacyMode) {
+    btn.innerHTML = calIcon;
+    btn.title = "Yotei (Privacy Mode — event text hidden)";
+    return;
+  }
+
+  const ev = getMenuBarEvent();
+  if (!ev) {
+    btn.innerHTML = calIcon;
+    btn.title = "Yotei — No upcoming event in pinned set";
+    return;
+  }
+
+  const cal = CALENDARS[ev.cal];
+  const dotColor = ev.state === "live" ? "#30d158" : cal.color;
+  const isImminentOrLive = ev.state === "imminent" || ev.state === "live";
+  const shortTime = ev.countdownShort || "2h";
+  const stackedSub = ev.stackedSub || ("in " + shortTime);
+  const fullCountdown = ev.fullCountdown || ("in " + shortTime);
+
+  btn.title = `Yotei — ${ev.title} (${fullCountdown})`;
+
+  switch (state.tickerStyle) {
+    case "stacked":
+      btn.innerHTML = `${calIcon}<span class="mb-dot" style="background:${dotColor}"></span><span class="mb-stacked"><span class="mb-stacked-top">${ev.title}</span><span class="mb-stacked-sub">${stackedSub}</span></span>`;
+      break;
+    case "autoCompact":
+      if (isImminentOrLive) {
+        btn.innerHTML = `${calIcon}<span class="mb-dot" style="background:${dotColor}"></span><span class="mb-stacked"><span class="mb-stacked-top">${ev.title}</span><span class="mb-stacked-sub">${stackedSub}</span></span>`;
+      } else {
+        btn.innerHTML = `${calIcon}<span class="mb-dot" style="background:${dotColor}"></span><span style="opacity:0.78">${shortTime}</span>`;
+      }
+      break;
+    case "compactInline": {
+      const shortTitle = ev.title.length > 14 ? ev.title.slice(0, 13).trim() + "…" : ev.title;
+      btn.innerHTML = `${calIcon}<span>${shortTitle} · ${shortTime}</span>`;
+      break;
+    }
+    case "countdownOnly":
+      btn.innerHTML = `${calIcon}<span class="mb-dot" style="background:${dotColor}"></span><span>${shortTime}</span>`;
+      break;
+    case "dotBadge":
+      if (isImminentOrLive) {
+        btn.innerHTML = `${calIcon}<span class="mb-pill ${ev.state === "live" ? "live" : ""}">${shortTime}</span>`;
+      } else {
+        btn.innerHTML = `${calIcon}<span class="mb-dot" style="background:${dotColor}"></span>`;
+      }
+      break;
+    case "fullInline":
+    default:
+      btn.innerHTML = `${calIcon}<span>${ev.title} · ${fullCountdown}</span>`;
+      break;
+  }
+}
+
+function buildDec2026Weeks() {
+  // Dec 1, 2026 is Tuesday -> starts Sun Nov 29, ends Sat Jan 9 (42 cells)
+  const cells = [];
+  cells.push({ day: 29, inMonth: false }, { day: 30, inMonth: false });
+  for (let d = 1; d <= 31; d++) cells.push({ day: d, inMonth: true });
+  for (let d = 1; d <= 9; d++) cells.push({ day: d, inMonth: false });
+  const weeks = [];
+  for (let i = 0; i < 6; i++) weeks.push(cells.slice(i * 7, i * 7 + 7));
+  return weeks;
+}
+
+const DEC_WEEKS = buildDec2026Weeks();
+
+function renderPopover() {
+  const wrap = document.getElementById("popover-wrap");
+  wrap.classList.toggle("hidden", !state.popoverOpen);
+  const pop = document.getElementById("yotei-popover");
+
+  if (state.selectedEventId) {
+    const ev = EVENTS.find(e => e.id === state.selectedEventId);
+    if (ev) {
+      const cal = CALENDARS[ev.cal];
+      pop.innerHTML = `
+        <div class="detail-view">
+          <div class="detail-header">
+            <button class="detail-back" id="detail-back-btn">‹ Back</button>
+          </div>
+          <div class="pop-divider"></div>
+          <div class="detail-scroll">
+            <div>
+              <h3 class="detail-title">${ev.title}</h3>
+              <div class="detail-cal">
+                <span class="mb-dot" style="background:${cal.color}"></span>
+                <span>${cal.name} · ${cal.account}</span>
+              </div>
+            </div>
+            <div>
+              <div class="detail-block-label">When</div>
+              <div class="detail-block-val">Dec ${ev.day}, 2026 · ${ev.time}</div>
+            </div>
+            ${ev.location ? `<div><div class="detail-block-label">Location</div><div class="detail-block-val">${ev.location}</div></div>` : ""}
+            ${ev.video ? `<div><div class="detail-block-label">${ev.video}</div><div class="detail-block-val" style="color:#60a5fa;">${ev.meetingUrl}</div></div>` : ""}
+            ${ev.attendees ? `<div><div class="detail-block-label">Attendees (${ev.attendees.length})</div><div class="detail-block-val">${ev.attendees.map(a => `✓ ${a}`).join("<br>")}</div></div>` : ""}
+            ${ev.notes ? `<div><div class="detail-block-label">Notes</div><div class="detail-notes">${ev.notes}</div></div>` : ""}
+          </div>
+          <div class="pop-divider"></div>
+          <div class="detail-footer">
+            ${ev.video ? `<button class="join-btn ${ev.state === "live" ? "live" : ""}" id="detail-join-btn">Join ${ev.video}</button>` : `<span></span>`}
+            <button class="chip-btn" id="detail-open-cal">Open in Calendar</button>
+          </div>
+        </div>
+      `;
+      document.getElementById("detail-back-btn").onclick = () => {
+        state.selectedEventId = null;
+        renderPopover();
+      };
+      const jb = document.getElementById("detail-join-btn");
+      if (jb) jb.onclick = () => showToast(`Opening ${ev.video}: ${ev.title}`);
+      document.getElementById("detail-open-cal").onclick = () => showToast("Opens event in your chosen Default Calendar app");
+      return;
+    }
+  }
+
+  const activeSet = getSet(state.activeSetId);
+  const visibleEvents = EVENTS.filter(e => activeSet.calIds.includes(e.cal));
+  const highlightDay = state.scrollHighlightDay ?? state.selectedDay;
+
+  // Check if active set spans multiple accounts (triggers SF Symbol icons instead of dots)
+  const accountsInSet = new Set(activeSet.calIds.map(id => CALENDARS[id].account));
+  const useAccountIcons = accountsInSet.size >= 2;
+
+  // Decoupled banner
+  let bannerHtml = "";
+  if (isDecoupledBannerVisible()) {
+    const mbEvent = getMenuBarEvent();
+    const mbCal = CALENDARS[mbEvent.cal];
+    bannerHtml = `
+      <div class="nextup-banner" id="nextup-banner">
+        <div class="nextup-meta">
+          <span class="mb-dot" style="background:${mbCal.color};margin-top:4px;"></span>
+          <div style="min-width:0;">
+            <div class="nextup-label">NEXT UP · ${mbEvent.fullCountdown}</div>
+            <div class="nextup-title">${mbEvent.title}</div>
+          </div>
+        </div>
+        ${mbEvent.video ? `<button class="join-btn" id="banner-join-btn">Join</button>` : ""}
+      </div>
+    `;
+  }
+
+  // Month Grid
+  const weekdays = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+  const wdHtml = weekdays.map((w, i) => `<span class="${i === 2 ? "today-wd" : ""}">${w}</span>`).join("");
+
+  const weeksHtml = DEC_WEEKS.map(week => {
+    const isActiveWeek = week.some(c => c.inMonth && c.day === highlightDay);
+    const cellsHtml = week.map(c => {
+      const dayEvents = c.inMonth ? visibleEvents.filter(e => e.day === c.day) : [];
+      const dotColors = [...new Set(dayEvents.map(e => CALENDARS[e.cal].color))].slice(0, 3);
+      const isToday = c.inMonth && c.day === TODAY_DAY;
+      const isSelected = c.inMonth && c.day === highlightDay;
+      return `
+        <button class="day-cell ${c.inMonth ? "" : "out-month"} ${isToday ? "is-today" : ""} ${isSelected ? "is-selected" : ""}" data-day="${c.inMonth ? c.day : ""}">
+          <span class="day-num">${c.day}</span>
+          <span class="day-dots">${dotColors.map(col => `<span class="day-dot" style="background:${col}"></span>`).join("")}</span>
+        </button>
+      `;
+    }).join("");
+    return `<div class="week-row ${isActiveWeek ? "active-week" : ""}">${cellsHtml}</div>`;
+  }).join("");
+
+  // Agenda Sections starting from selectedDay
+  const dayNames = {
+    15: ["TODAY", "Tue, Dec 15"],
+    16: ["TOMORROW", "Wed, Dec 16"],
+    17: ["THURSDAY", "Dec 17"],
+    18: ["FRIDAY", "Dec 18"],
+    19: ["SATURDAY", "Dec 19"],
+    20: ["SUNDAY", "Dec 20"]
+  };
+  const daysToShow = [15, 16, 17, 18, 19, 20].filter(d => d >= state.selectedDay);
+  if (daysToShow.length === 0) daysToShow.push(state.selectedDay);
+
+  const sectionsHtml = daysToShow.map(day => {
+    const dayEvs = visibleEvents.filter(e => e.day === day);
+    if (day !== state.selectedDay && dayEvs.length === 0) return "";
+    const [primaryLbl, secondaryLbl] = dayNames[day] || [`DEC ${day}`, "2026"];
+    const regularAllDay = dayEvs.filter(e => e.allDay && !e.isBirthday);
+    const birthdays = dayEvs.filter(e => e.allDay && e.isBirthday);
+    const timed = dayEvs.filter(e => !e.allDay);
+
+    const allDayHtml = regularAllDay.length
+      ? `<div class="allday-wrap">${regularAllDay.map(e => `<button class="allday-pill" data-ev="${e.id}" style="background:${CALENDARS[e.cal].color}">${CALENDARS[e.cal].icon} ${e.title}</button>`).join("")}</div>`
+      : "";
+
+    const bdayHtml = birthdays.length
+      ? `<div class="birthday-stack">${birthdays.map(e => `<button class="allday-pill" data-ev="${e.id}" style="background:${CALENDARS[e.cal].color}">🎂 ${e.title}</button>`).join("")}</div>`
+      : "";
+
+    const timedHtml = timed.map(e => {
+      const cal = CALENDARS[e.cal];
+      let markerHtml = "";
+      if (e.isReminder) {
+        markerHtml = `<span class="ev-marker-check" style="border-color:${cal.color}"></span>`;
+      } else if (useAccountIcons) {
+        markerHtml = `<span style="color:${cal.color};font-size:11px;">${cal.icon}</span>`;
+      } else {
+        markerHtml = `<span class="ev-marker-dot" style="background:${cal.color}"></span>`;
+      }
+
+      const showAlwaysJoin = e.state === "live" && e.video;
+      const showHoverJoin = !showAlwaysJoin && e.video && e.state !== "past";
+
+      return `
+        <div class="event-row ${e.state === "past" ? "past" : ""} ${e.declined ? "declined" : ""}" data-ev="${e.id}">
+          <div class="ev-marker">${markerHtml}</div>
+          <div class="ev-body">
+            <div class="ev-top">
+              <span>${e.time}</span>
+              ${e.video ? `<span>📹</span>` : ""}
+              ${e.badge ? `<span class="${e.state === "live" ? "ev-badge-now" : ""}">${e.badge}</span>` : ""}
+              <span class="ev-cal-tag">· ${cal.name}</span>
+            </div>
+            <div class="ev-title ${e.state === "live" ? "live-title" : ""}">${e.title}</div>
+            ${e.location ? `<div class="ev-loc">${e.location}</div>` : ""}
+          </div>
+          ${showAlwaysJoin ? `<div class="ev-join-slot"><button class="join-btn live" data-join="${e.id}">Join</button></div>` : ""}
+          ${showHoverJoin ? `<div class="ev-join-slot ev-join-hover"><button class="join-btn" data-join="${e.id}">Join</button></div>` : ""}
+        </div>
+      `;
+    }).join("");
+
+    const emptyHtml = dayEvs.length === 0
+      ? `<div style="padding:10px 14px;font-size:12px;opacity:0.48;">No events scheduled</div>`
+      : "";
+
+    return `
+      <div class="day-section" data-section-day="${day}">
+        <div class="day-section-header ${day === TODAY_DAY ? "today-hdr" : ""}">
+          <span class="day-primary">${primaryLbl}</span>
+          <span class="day-secondary">${secondaryLbl}</span>
+        </div>
+        ${allDayHtml}${bdayHtml}${timedHtml}${emptyHtml}
+      </div>
+    `;
+  }).join("");
+
+  // Footer Set Switcher
+  const setItemsHtml = SETS.map(s => `
+    <button class="set-menu-item ${s.id === activeSet.id ? "active" : ""}" data-set="${s.id}">
+      <span>${s.name}</span>
+      <span style="opacity:0.65;font-size:11px;">⌘${s.key}</span>
+    </button>
+  `).join("");
+
+  pop.innerHTML = `
+    <div class="pop-header">
+      <div class="pop-month-title">December<span class="pop-year">2026</span></div>
+      <div class="pop-nav-btns">
+        ${state.selectedDay !== TODAY_DAY ? `<button class="pop-today-btn" id="pop-today-btn">Today</button>` : ""}
+        <button class="pop-chevron" id="prev-mo" title="Previous Month">‹</button>
+        <button class="pop-chevron" id="next-mo" title="Next Month">›</button>
+      </div>
+    </div>
+    ${bannerHtml}
+    <div class="month-grid-wrap">
+      <div class="weekday-row">${wdHtml}</div>
+      ${weeksHtml}
+    </div>
+    <div class="pop-divider"></div>
+    <div class="agenda-scroll" id="agenda-scroll">${sectionsHtml}</div>
+    <div class="pop-divider"></div>
+    <div class="pop-footer">
+      <button class="pop-footer-icon" id="footer-pin-btn" title="${state.menuBarPin === "work" ? "Menu Bar pinned to Work" : "Menu Bar follows Popover"}">
+        ${state.menuBarPin === "work" ? "📌" : "▭"}
+      </button>
+      <div class="set-picker-wrap">
+        <div class="set-menu ${state.setMenuOpen ? "open" : ""}" id="set-menu">${setItemsHtml}</div>
+        <button class="set-pill-btn" id="set-pill-btn">
+          <span style="display:inline-flex;gap:2.5px;">${activeSet.dots.map(d => `<span style="width:5px;height:5px;border-radius:50%;background:${d};display:inline-block;"></span>`).join("")}</span>
+          <span>${activeSet.name}</span>
+          <span style="opacity:0.6;font-size:10px;">⌄</span>
+        </button>
+      </div>
+      <button class="pop-footer-icon" id="footer-settings-btn" title="Settings (⌘,)">⚙</button>
+    </div>
+  `;
+
+  // Wire Popover Interactions
+  const todayBtn = document.getElementById("pop-today-btn");
+  if (todayBtn) todayBtn.onclick = () => {
+    state.selectedDay = TODAY_DAY;
+    state.scrollHighlightDay = null;
+    renderAll();
+  };
+  document.getElementById("prev-mo").onclick = () => showToast("Steps to November 2026 in the macOS app");
+  document.getElementById("next-mo").onclick = () => showToast("Steps to January 2027 in the macOS app");
+
+  const nextupBanner = document.getElementById("nextup-banner");
+  if (nextupBanner) {
+    nextupBanner.onclick = (e) => {
+      if (e.target.id === "banner-join-btn") {
+        e.stopPropagation();
+        showToast("Opening Zoom: Design Review");
+        return;
+      }
+      state.selectedEventId = getMenuBarEvent().id;
+      renderPopover();
+    };
+  }
+
+  pop.querySelectorAll(".day-cell[data-day]").forEach(cell => {
+    cell.onclick = () => {
+      const d = Number(cell.dataset.day);
+      if (!d) return;
+      state.selectedDay = d;
+      state.scrollHighlightDay = null;
+      renderPopover();
+    };
+  });
+
+  pop.querySelectorAll("[data-ev]").forEach(row => {
+    row.onclick = (e) => {
+      const joinBtn = e.target.closest("[data-join]");
+      if (joinBtn) {
+        e.stopPropagation();
+        const ev = EVENTS.find(x => x.id === joinBtn.dataset.join);
+        showToast(`Opening ${ev.video}: ${ev.title}`);
+        return;
+      }
+      state.selectedEventId = row.dataset.ev;
+      renderPopover();
+    };
+  });
+
+  // Scroll-synced Month Grid Highlight!
+  const scrollEl = document.getElementById("agenda-scroll");
+  if (scrollEl) {
+    scrollEl.addEventListener("scroll", () => {
+      const sections = [...scrollEl.querySelectorAll(".day-section")];
+      let topDay = state.selectedDay;
+      for (const sec of sections) {
+        const rect = sec.getBoundingClientRect();
+        const containerTop = scrollEl.getBoundingClientRect().top;
+        if (rect.top - containerTop <= 28) {
+          topDay = Number(sec.dataset.sectionDay);
+        }
+      }
+      if (topDay !== (state.scrollHighlightDay ?? state.selectedDay)) {
+        state.scrollHighlightDay = topDay;
+        // Update grid selection highlight without rebuilding the scroll view!
+        pop.querySelectorAll(".day-cell").forEach(c => {
+          const d = Number(c.dataset.day);
+          c.classList.toggle("is-selected", d === topDay);
+        });
+        pop.querySelectorAll(".week-row").forEach(w => {
+          const has = [...w.querySelectorAll(".day-cell")].some(c => Number(c.dataset.day) === topDay);
+          w.classList.toggle("active-week", has);
+        });
+      }
+    }, { passive: true });
+  }
+
+  document.getElementById("set-pill-btn").onclick = (e) => {
+    e.stopPropagation();
+    state.setMenuOpen = !state.setMenuOpen;
+    document.getElementById("set-menu").classList.toggle("open", state.setMenuOpen);
+  };
+
+  pop.querySelectorAll(".set-menu-item").forEach(item => {
+    item.onclick = (e) => {
+      e.stopPropagation();
+      state.activeSetId = item.dataset.set;
+      state.setMenuOpen = false;
+      state.scrollHighlightDay = null;
+      renderAll();
+    };
+  });
+
+  document.getElementById("footer-pin-btn").onclick = () => {
+    state.menuBarPin = state.menuBarPin === "work" ? "follow" : "work";
+    syncControlChips();
+    renderAll();
+    showToast(state.menuBarPin === "work" ? "Menu bar pinned to Work (strict no-fallback)" : "Menu bar now follows active Popover set");
+  };
+
+  document.getElementById("footer-settings-btn").onclick = () => {
+    showToast("Use the Style & Privacy controls right below to customize live!");
+  };
+}
+
+function syncControlChips() {
+  document.querySelectorAll("[data-style]").forEach(b => {
+    b.classList.toggle("active", b.dataset.style === state.tickerStyle);
+  });
+  document.querySelectorAll("[data-pin]").forEach(b => {
+    b.classList.toggle("active", b.dataset.pin === state.menuBarPin);
+  });
+  const privBtn = document.getElementById("btn-privacy");
+  privBtn.textContent = state.privacyMode ? "Privacy Mode: On" : "Privacy Mode: Off";
+  privBtn.classList.toggle("privacy-on", state.privacyMode);
+
+  const themeBtn = document.getElementById("btn-theme");
+  themeBtn.textContent = state.lightMode ? "Dark Mode" : "Light Mode";
+  document.getElementById("mac-stage").classList.toggle("light-stage", state.lightMode);
+}
+
+function renderAll() {
+  renderStatusItem();
+  renderPopover();
+}
+
+// Wire Simulator Controls
+document.getElementById("yotei-status-btn").onclick = () => {
+  state.popoverOpen = !state.popoverOpen;
+  renderAll();
+};
+
+document.querySelectorAll("[data-style]").forEach(btn => {
+  btn.onclick = () => {
+    state.tickerStyle = btn.dataset.style;
+    state.privacyMode = false;
+    syncControlChips();
+    renderStatusItem();
+  };
+});
+
+document.querySelectorAll("[data-pin]").forEach(btn => {
+  btn.onclick = () => {
+    state.menuBarPin = btn.dataset.pin;
+    syncControlChips();
+    renderAll();
+  };
+});
+
+document.getElementById("btn-privacy").onclick = () => {
+  state.privacyMode = !state.privacyMode;
+  syncControlChips();
+  renderStatusItem();
+  showToast(state.privacyMode ? "Screen-sharing privacy active — menu bar title hidden" : "Privacy mode off");
+};
+
+document.getElementById("btn-theme").onclick = () => {
+  state.lightMode = !state.lightMode;
+  syncControlChips();
+};
+
+// Keyboard shortcuts 1–4 for switching Calendar Sets
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA") return;
+  const match = SETS.find(s => s.key === e.key);
+  if (match && !e.altKey && !e.ctrlKey) {
+    if (e.metaKey) e.preventDefault();
+    state.activeSetId = match.id;
+    state.selectedEventId = null;
+    state.setMenuOpen = false;
+    renderAll();
+    showToast(`Switched to ${match.name}`);
+  } else if (e.key === "Escape" && state.selectedEventId) {
+    state.selectedEventId = null;
+    renderPopover();
+  }
+});
+
+// Close set menu on outside click
+document.addEventListener("click", () => {
+  if (state.setMenuOpen) {
+    state.setMenuOpen = false;
+    const menu = document.getElementById("set-menu");
+    if (menu) menu.classList.remove("open");
+  }
+});
+
+// Copy brew commands
+document.querySelectorAll(".copy-btn").forEach(btn => {
+  btn.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(btn.dataset.copy);
+      const orig = btn.textContent;
+      btn.textContent = "Copied!";
+      btn.classList.add("copied");
+      setTimeout(() => {
+        btn.textContent = orig;
+        btn.classList.remove("copied");
+      }, 1800);
+    } catch {
+      btn.textContent = "Select & Copy";
+    }
+  };
+});
+
+// Dynamically resolve latest DMG download URL from GitHub Releases API (graceful fallback to /releases/latest)
+fetch("https://api.github.com/repos/AboulEinein/yotei/releases/latest")
+  .then(r => r.ok ? r.json() : null)
+  .then(data => {
+    if (!data || !data.tag_name) return;
+    const dmg = (data.assets || []).find(a => a.name && a.name.endsWith(".dmg"));
+    const tag = data.tag_name;
+    document.getElementById("version-badge").textContent = `${tag} · Free & Open Source · macOS 15+`;
+    if (dmg && dmg.browser_download_url) {
+      ["nav-download-btn", "hero-download-btn", "install-download-btn"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.href = dmg.browser_download_url;
+      });
+      document.getElementById("download-label").textContent = `Download ${tag} (.dmg)`;
+    }
+  })
+  .catch(() => {});
+
+syncControlChips();
+renderAll();
+</script>
+</body>
+</html>
