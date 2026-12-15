@@ -322,44 +322,29 @@
   .wp .sky-light { opacity: 0; }
   .stage[data-appearance="light"] .wp .sky-light { opacity: 1; }
 
-  .wp-ridge .sky-dark {
-    background:
-      radial-gradient(60% 36% at 64% 70%, rgba(255, 170, 110, 0.5), transparent 70%),
-      linear-gradient(180deg, #080b26 0%, #15174a 30%, #3d2769 52%, #8f3f73 68%, #e0775f 82%, #ffc98a 100%);
+  .wp-photo {
+    position: absolute;
+    inset: 0;
+    background-position: center;
+    background-size: cover;
+    background-repeat: no-repeat;
+    transition: filter 0.7s ease, transform 0.7s ease;
   }
-  .wp-ridge .sky-light {
-    background:
-      radial-gradient(60% 38% at 64% 72%, rgba(255, 244, 214, 0.9), transparent 70%),
-      linear-gradient(180deg, #86b6ee 0%, #b4d3f5 38%, #ecdbe0 66%, #ffe7c6 100%);
+  .wp-ridge .wp-photo {
+    background-color: #16233b;
+    background-image: url("wallpapers/yotei-dusk.jpg");
+    background-position: center 56%;
   }
-  .ridge-svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .ridge-svg path, .ridge-svg circle { transition: fill 0.7s ease, opacity 0.7s ease; }
-  .m-far { fill: #33265f; }
-  .m-cone { fill: #19163a; }
-  .m-snow { fill: #dfe4ff; opacity: 0.86; }
-  .m-fore { fill: #0b0a1c; }
-  .m-star { fill: #fff; opacity: 0.7; }
-  .stage[data-appearance="light"] .m-far { fill: #a7b8de; }
-  .stage[data-appearance="light"] .m-cone { fill: #6a80b8; }
-  .stage[data-appearance="light"] .m-snow { fill: #ffffff; opacity: 0.95; }
-  .stage[data-appearance="light"] .m-fore { fill: #3a4d7e; }
-  .stage[data-appearance="light"] .m-star { opacity: 0; }
-
-  .wp-aurora .sky-dark {
-    background:
-      radial-gradient(42% 44% at 22% 28%, rgba(120, 92, 255, 0.78), transparent 70%),
-      radial-gradient(34% 36% at 78% 20%, rgba(40, 120, 255, 0.62), transparent 70%),
-      radial-gradient(40% 40% at 66% 76%, rgba(214, 60, 160, 0.5), transparent 70%),
-      radial-gradient(30% 30% at 26% 82%, rgba(30, 200, 190, 0.42), transparent 70%),
-      #07070f;
+  .stage[data-appearance="light"] .wp-ridge .wp-photo {
+    filter: brightness(1.22) contrast(0.95) saturate(1.06);
   }
-  .wp-aurora .sky-light {
-    background:
-      radial-gradient(42% 44% at 22% 28%, rgba(160, 140, 255, 0.6), transparent 70%),
-      radial-gradient(34% 36% at 78% 20%, rgba(110, 180, 255, 0.62), transparent 70%),
-      radial-gradient(40% 40% at 66% 76%, rgba(255, 150, 200, 0.55), transparent 70%),
-      radial-gradient(30% 30% at 26% 82%, rgba(120, 230, 210, 0.5), transparent 70%),
-      #eef1f9;
+  .wp-aurora .wp-photo {
+    background-color: #141a24;
+    background-image: url("wallpapers/silk-waves.jpg");
+    background-position: center 54%;
+  }
+  .stage[data-appearance="light"] .wp-aurora .wp-photo {
+    filter: brightness(1.26) contrast(0.94) saturate(1.08);
   }
   .wp-ink .sky-dark {
     background:
@@ -1146,9 +1131,8 @@
   .swatch { appearance: none; padding: 0; width: 44px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); cursor: pointer; position: relative; overflow: hidden; transition: transform 0.18s var(--ease), box-shadow 0.15s; }
   .swatch:hover { transform: translateY(-1px); }
   .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #fff; }
-  .swatch.ridge { background: linear-gradient(180deg, #15174a, #8f3f73 62%, #ffc98a); }
-  .swatch.ridge::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: -2px; height: 16px; background: #19163a; clip-path: polygon(0 100%, 44% 0, 56% 0, 100% 100%); }
-  .swatch.aurora { background: radial-gradient(60% 70% at 25% 30%, #785cff, transparent 70%), radial-gradient(60% 70% at 78% 70%, #d63ca0, transparent 70%), #07070f; }
+  .swatch.ridge { background: url("wallpapers/yotei-dusk.jpg") center 60% / cover no-repeat, #18294a; }
+  .swatch.aurora { background: url("wallpapers/silk-waves.jpg") center / cover no-repeat, #141a24; }
   .swatch.ink { background: radial-gradient(70% 80% at 85% 90%, rgba(255, 69, 58, 0.7), transparent 70%), #15161b; }
 
   /* ============================================================
@@ -1342,17 +1326,8 @@
       </div>
 
       <div class="stage" id="stage" data-appearance="dark" data-wp="ridge" data-notch="1" data-crowded="1" tabindex="-1" role="group" aria-label="Interactive Yotei demo on a simulated macOS desktop">
-        <div class="wp wp-ridge">
-          <div class="sky sky-dark"></div><div class="sky sky-light"></div>
-          <svg class="ridge-svg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-            <g class="m-star"><circle cx="180" cy="130" r="1.600"/><circle cx="420" cy="210" r="1.200"/><circle cx="700" cy="110" r="1.400"/><circle cx="930" cy="250" r="1.100"/><circle cx="1180" cy="150" r="1.600"/><circle cx="1420" cy="230" r="1.200"/><circle cx="1320" cy="90" r="1"/><circle cx="300" cy="330" r="1"/></g>
-            <path class="m-far" d="M0 760C120 720 220 700 330 716c100 14 170-26 270-40 120-16 200 24 300 30 140 10 220-46 340-38 140 10 240 52 360 32v300H0z"/>
-            <path class="m-cone" d="M150 900c230-80 370-260 462-430 18-24 52-30 76-8 102 158 262 348 542 438z"/>
-            <path class="m-snow" d="M612 470c18-24 52-30 76-8l52 76-26-12-14 36-26-34-22 42-20-36-26 28-16-38-23 23z"/>
-            <path class="m-fore" d="M0 880c160-30 260-8 400 10 160 20 300-30 460-6 180 28 340-24 500-4 100 12 180-10 240-4v124H0z"/>
-          </svg>
-        </div>
-        <div class="wp wp-aurora"><div class="sky sky-dark"></div><div class="sky sky-light"></div></div>
+        <div class="wp wp-ridge"><div class="wp-photo"></div></div>
+        <div class="wp wp-aurora"><div class="wp-photo"></div></div>
         <div class="wp wp-ink"><div class="sky sky-dark"></div><div class="sky sky-light"></div></div>
         <div class="grain"></div>
 
@@ -1489,9 +1464,9 @@
           <div class="ctrl">
             <span>Wallpaper</span>
             <div class="swatches" id="swatches">
-              <button type="button" class="swatch ridge" data-wp="ridge" aria-label="Ridge wallpaper"></button>
-              <button type="button" class="swatch aurora" data-wp="aurora" aria-label="Aurora wallpaper"></button>
-              <button type="button" class="swatch ink" data-wp="ink" aria-label="Ink wallpaper"></button>
+              <button type="button" class="swatch ridge" data-wp="ridge" aria-label="Mount Yotei dusk wallpaper" title="Mount Yotei Dusk"></button>
+              <button type="button" class="swatch aurora" data-wp="aurora" aria-label="Silk glass waves wallpaper" title="Silk Glass Waves"></button>
+              <button type="button" class="swatch ink" data-wp="ink" aria-label="Ink wallpaper" title="Ink"></button>
             </div>
           </div>
         </div>
