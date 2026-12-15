@@ -90,15 +90,16 @@ open /Applications/Yotei.app
 ```
 
 > [!NOTE]
-> **Why macOS Gatekeeper warns on first launch:** Prebuilt GitHub Releases are ad-hoc signed rather than signed & notarized with a paid Apple Developer ID certificate. Because browsers tag downloaded files with a `com.apple.quarantine` attribute, macOS on Apple Silicon shows *"Yotei.app is damaged and can't be opened"* on first run (the app isn't damaged — it simply isn't Apple-notarized).
+> **First-launch Gatekeeper prompt:** Prebuilt GitHub Releases are ad-hoc signed rather than notarized with a paid Apple Developer ID certificate, so macOS will show *"Apple could not verify 'Yotei' is free of malware"* on first launch.
 >
-> Remove the download quarantine flag once in Terminal, or build from source above:
+> To open Yotei (one-time):
+> 1. **Without Terminal:** Click **Done** on the warning, open **System Settings → Privacy & Security**, scroll to the bottom, and click **Open Anyway**.
+> 2. **Or via Terminal:** Clear the download quarantine flag once:
+>    ```bash
+>    xattr -cr /Applications/Yotei.app
+>    ```
 >
-> ```bash
-> xattr -cr /Applications/Yotei.app
-> ```
->
-> You can also verify the download against `SHA256SUMS.txt` on the release page.
+> You can also verify any release download against `SHA256SUMS.txt` on the release page, or build from source above.
 
 ---
 

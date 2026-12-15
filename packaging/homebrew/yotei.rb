@@ -15,4 +15,11 @@ cask "yotei" do
     "~/Library/Application Support/Yotei",
     "~/Library/Preferences/com.adham.yotei.plist",
   ]
+
+  caveats <<~EOS
+    Yotei is ad-hoc signed (not Apple-notarized), so macOS Gatekeeper will warn on first launch.
+    To open it once:
+      1. Click Done, open System Settings -> Privacy & Security, scroll down, and click "Open Anyway"
+      2. Or run: xattr -cr /Applications/Yotei.app
+  EOS
 end
