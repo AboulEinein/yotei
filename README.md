@@ -111,6 +111,9 @@ Yotei uses [Sparkle 2](https://sparkle-project.org/) for native, **EdDSA (Ed2551
 - Configure **Automatically check for updates** and **Automatically download updates** in **Settings → General**.
 - Every update archive is verified against the embedded public Ed25519 key (`SUPublicEDKey`) before Sparkle will install it.
 
+> [!NOTE]
+> **Calendar permission after updating:** Because prebuilt GitHub Releases are ad-hoc signed rather than signed with a paid Apple Developer ID certificate, macOS ties Calendar access to each release's binary signature and will ask you to click **Allow Full Access** once after an update. Your Calendar Sets, custom icons, and preferences are preserved automatically in `~/Library/Application Support/Yotei/`.
+
 ---
 
 ## Keyboard Shortcuts
