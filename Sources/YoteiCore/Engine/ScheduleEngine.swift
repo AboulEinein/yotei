@@ -54,8 +54,16 @@ public struct MenuBarTickerEvent: Sendable, Hashable {
     public let event: CalendarEvent
     public let displayTitle: String
     public let countdownText: String
+    public let shortCountdownText: String
+    public let stackedSubtitle: String
     public let formattedLabel: String
+    public let compactLabel: String
     public let timeState: EventTimeState
+    /// `true` when the event is live or starts within 30 minutes (drives `autoCompact` expansion).
+    public let isWithinProximityWindow: Bool
+    /// `true` when the event is live or imminent (within 15 minutes; drives `dotBadge` pill).
+    public let isImminentOrLive: Bool
+    public let tickerStyle: MenuBarTickerStyle
     /// `true` when the menu bar is pinned to a different Calendar Set and this event is not visible in the active popover set.
     public let isHiddenFromActivePopoverSet: Bool
     public let isPrivacyCountdownOnly: Bool
@@ -64,16 +72,28 @@ public struct MenuBarTickerEvent: Sendable, Hashable {
         event: CalendarEvent,
         displayTitle: String,
         countdownText: String,
+        shortCountdownText: String? = nil,
+        stackedSubtitle: String? = nil,
         formattedLabel: String,
+        compactLabel: String? = nil,
         timeState: EventTimeState,
+        isWithinProximityWindow: Bool = true,
+        isImminentOrLive: Bool = false,
+        tickerStyle: MenuBarTickerStyle = .stacked,
         isHiddenFromActivePopoverSet: Bool,
         isPrivacyCountdownOnly: Bool
     ) {
         self.event = event
         self.displayTitle = displayTitle
         self.countdownText = countdownText
+        self.shortCountdownText = shortCountdownText ?? countdownText
+        self.stackedSubtitle = stackedSubtitle ?? countdownText
         self.formattedLabel = formattedLabel
+        self.compactLabel = compactLabel ?? formattedLabel
         self.timeState = timeState
+        self.isWithinProximityWindow = isWithinProximityWindow
+        self.isImminentOrLive = isImminentOrLive
+        self.tickerStyle = tickerStyle
         self.isHiddenFromActivePopoverSet = isHiddenFromActivePopoverSet
         self.isPrivacyCountdownOnly = isPrivacyCountdownOnly
     }
@@ -338,36 +358,57 @@ public enum ScheduleEngine {
 
         let countdownText: String
         let shortDurationText: String
+        let terseCountdownText: String
+        let stackedSubtitle: String
+        let isWithinProximityWindow: Bool
+        let isImminentOrLive: Bool
+
         if isLive {
+            isWithinProximityWindow = true
+            isImminentOrLive = true
             if selected.isAllDay {
                 countdownText = "now"
                 shortDurationText = "now"
+                terseCountdownText = "Now"
+                stackedSubtitle = "Now"
             } else {
-                let remaining = formatDurationMinutes(selected.endDate.timeIntervalSince(now))
+                let remainingSeconds = selected.endDate.timeIntervalSince(now)
+                let remaining = formatDurationMinutes(remainingSeconds)
                 countdownText = "now · \(remaining) left"
                 shortDurationText = "\(remaining) left"
+                terseCountdownText = formatTerseDurationMinutes(remainingSeconds)
+                stackedSubtitle = "Now · \(remaining) left"
             }
         } else {
             let startAnchor = selected.isAllDay
                 ? EventDateSpan.allDayDayBounds(for: selected, calendar: calendar).startDay
                 : selected.startDate
-            let until = formatDurationMinutes(startAnchor.timeIntervalSince(now))
+            let untilSeconds = startAnchor.timeIntervalSince(now)
+            let until = formatDurationMinutes(untilSeconds)
             countdownText = "in \(until)"
             shortDurationText = until
+            terseCountdownText = formatTerseDurationMinutes(untilSeconds)
+            stackedSubtitle = "in \(until)"
+            isWithinProximityWindow = untilSeconds <= Double(defaultImminentThresholdMinutes) * 60.0
+            isImminentOrLive = untilSeconds <= Double(menuBarUpcomingPriorityMinutes) * 60.0
         }
 
         let displayTitle: String
         let formattedLabel: String
+        let compactLabel: String
         if preferences.privacyCountdownOnly {
             displayTitle = isLive ? "Now" : "Next"
             if isLive && selected.isAllDay {
                 formattedLabel = "Now"
+                compactLabel = "Now"
             } else {
                 formattedLabel = "\(displayTitle) · \(shortDurationText)"
+                compactLabel = terseCountdownText
             }
         } else {
             displayTitle = truncateTitle(selected.title, maxLength: preferences.maxMenuBarTitleLength)
             formattedLabel = "\(displayTitle) · \(countdownText)"
+            compactLabel = "\(displayTitle) · \(terseCountdownText)"
         }
 
         return .event(
@@ -375,8 +416,14 @@ public enum ScheduleEngine {
                 event: selected,
                 displayTitle: displayTitle,
                 countdownText: countdownText,
+                shortCountdownText: terseCountdownText,
+                stackedSubtitle: stackedSubtitle,
                 formattedLabel: formattedLabel,
+                compactLabel: compactLabel,
                 timeState: timeState,
+                isWithinProximityWindow: isWithinProximityWindow,
+                isImminentOrLive: isImminentOrLive,
+                tickerStyle: preferences.menuBarTickerStyle,
                 isHiddenFromActivePopoverSet: isHiddenFromPopover,
                 isPrivacyCountdownOnly: preferences.privacyCountdownOnly
             )
@@ -436,6 +483,20 @@ public enum ScheduleEngine {
             return "\(hours)h"
         }
         return "\(hours)h \(minutes)m"
+    }
+
+    /// Formats a positive duration into ultra-terse text for compact menu bar badges (`"14m"`, `"1h15m"`, `"2h"`).
+    public static func formatTerseDurationMinutes(_ seconds: TimeInterval) -> String {
+        let totalMinutes = max(1, Int(ceil(seconds / 60.0)))
+        if totalMinutes < 60 {
+            return "\(totalMinutes)m"
+        }
+        let hours = totalMinutes / 60
+        let minutes = totalMinutes % 60
+        if hours >= 2 || minutes == 0 {
+            return "\(hours)h"
+        }
+        return "\(hours)h\(minutes)m"
     }
 
     /// Safely truncates an event title to `maxLength` characters, appending an ellipsis if shortened.

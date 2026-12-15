@@ -367,4 +367,93 @@ struct ScheduleEngineTests {
         #expect(inside24h.tickerEvent?.event.id == "far")
         #expect(inside24h.tickerEvent?.countdownText == "in 9h")
     }
+
+    @Test("Computes compact ticker metadata, proximity thresholds, and backward-compatible default style")
+    func compactTickerStylesAndProximityThresholds() throws {
+        let cal = Self.utcCalendar()
+        let now = Self.makeDate(2026, 6, 15, hour: 10, minute: 0)
+        let allSet = CalendarSet.makeAllCalendars()
+
+        // Default style should be .stacked (Option 1) and legacy JSON without key should decode to .stacked.
+        #expect(YoteiPreferences().menuBarTickerStyle == .stacked)
+        let legacyJSON = Data("{\"menuBarDisplayMode\":\"dateAndNextEvent\"}".utf8)
+        let decoded = try JSONDecoder().decode(YoteiPreferences.self, from: legacyJSON)
+        #expect(decoded.menuBarTickerStyle == .stacked)
+
+        // 1. Live event (25m left): imminent + within proximity + clean stacked subtitle & terse countdown.
+        let liveEvent = Self.makeEvent(
+            id: "live",
+            calendarID: "cal-work",
+            title: "Architecture Deep Dive",
+            start: Self.makeDate(2026, 6, 15, hour: 9, minute: 45),
+            end: Self.makeDate(2026, 6, 15, hour: 10, minute: 25)
+        )
+        let liveState = ScheduleEngine.selectMenuBarNextEvent(
+            events: [liveEvent],
+            sets: [allSet],
+            activeSetID: allSet.id,
+            preferences: YoteiPreferences(menuBarTickerStyle: .autoCompact, maxMenuBarTitleLength: 16),
+            now: now,
+            isScreenSharing: false,
+            calendar: cal
+        )
+        let livePayload = try #require(liveState.tickerEvent)
+        #expect(livePayload.tickerStyle == .autoCompact)
+        #expect(livePayload.isWithinProximityWindow == true)
+        #expect(livePayload.isImminentOrLive == true)
+        #expect(livePayload.shortCountdownText == "25m")
+        #expect(livePayload.stackedSubtitle == "Now · 25m left")
+        #expect(livePayload.compactLabel == "\(livePayload.displayTitle) · 25m")
+
+        // 2. Event 20m away: within 30m proximity (expands autoCompact), NOT imminent (> 15m).
+        let midEvent = Self.makeEvent(
+            id: "mid",
+            calendarID: "cal-work",
+            title: "Design Review",
+            start: Self.makeDate(2026, 6, 15, hour: 10, minute: 20),
+            end: Self.makeDate(2026, 6, 15, hour: 11, minute: 0)
+        )
+        let midState = ScheduleEngine.selectMenuBarNextEvent(
+            events: [midEvent],
+            sets: [allSet],
+            activeSetID: allSet.id,
+            preferences: YoteiPreferences(menuBarTickerStyle: .dotBadge),
+            now: now,
+            isScreenSharing: false,
+            calendar: cal
+        )
+        let midPayload = try #require(midState.tickerEvent)
+        #expect(midPayload.isWithinProximityWindow == true)
+        #expect(midPayload.isImminentOrLive == false)
+        #expect(midPayload.shortCountdownText == "20m")
+        #expect(midPayload.stackedSubtitle == "in 20m")
+
+        // 3. Event 2h 10m away: outside 30m proximity, terse countdown drops minutes at >= 2h.
+        let laterEvent = Self.makeEvent(
+            id: "later",
+            calendarID: "cal-work",
+            title: "Client Roadmap Sync",
+            start: Self.makeDate(2026, 6, 15, hour: 12, minute: 10),
+            end: Self.makeDate(2026, 6, 15, hour: 13, minute: 0)
+        )
+        let laterState = ScheduleEngine.selectMenuBarNextEvent(
+            events: [laterEvent],
+            sets: [allSet],
+            activeSetID: allSet.id,
+            preferences: YoteiPreferences(menuBarTickerStyle: .autoCompact),
+            now: now,
+            isScreenSharing: false,
+            calendar: cal
+        )
+        let laterPayload = try #require(laterState.tickerEvent)
+        #expect(laterPayload.isWithinProximityWindow == false)
+        #expect(laterPayload.isImminentOrLive == false)
+        #expect(laterPayload.shortCountdownText == "2h")
+        #expect(laterPayload.stackedSubtitle == "in 2h 10m")
+
+        // 4. Event 1h 15m away keeps compact "1h15m".
+        #expect(ScheduleEngine.formatTerseDurationMinutes(75 * 60) == "1h15m")
+        #expect(ScheduleEngine.formatTerseDurationMinutes(60 * 60) == "1h")
+        #expect(ScheduleEngine.formatTerseDurationMinutes(14 * 60) == "14m")
+    }
 }

@@ -65,6 +65,42 @@ public enum MenuBarDisplayMode: String, Codable, Hashable, Sendable, CaseIterabl
     }
 }
 
+/// Visual density and layout style for the next-event ticker in the macOS menu bar.
+public enum MenuBarTickerStyle: String, Codable, Hashable, Sendable, CaseIterable {
+    /// Two-line stacked title above countdown beside the date icon and calendar dot (default).
+    case stacked
+    /// Collapses to ultra-compact countdown when > 30 minutes away; expands to two-line stacked when ≤ 30m or live.
+    case autoCompact
+    /// Tight single-line title + terse countdown (`Arch. Deep… · 14m`).
+    case compactInline
+    /// Calendar dot + terse countdown only (`14m`); full event title in tooltip.
+    case countdownOnly
+    /// Calendar dot when quiet; colored countdown badge pill only when imminent (< 15m) or live.
+    case dotBadge
+    /// Classic full single-line format (`Architecture Deep Dive · in 14m`).
+    case fullInline
+
+    public var displayName: String {
+        switch self {
+        case .stacked: "Two-Line Stacked"
+        case .autoCompact: "Auto-Compact (≤ 30m)"
+        case .compactInline: "Compact Single-Line"
+        case .countdownOnly: "Countdown Only"
+        case .dotBadge: "Icon + Dot (Imminent Badge)"
+        case .fullInline: "Full Single-Line"
+        }
+    }
+
+    public var showsTitle: Bool {
+        switch self {
+        case .stacked, .autoCompact, .compactInline, .fullInline:
+            true
+        case .countdownOnly, .dotBadge:
+            false
+        }
+    }
+}
+
 /// First day of the week used by the month grid (matches `Calendar.component(.weekday, ...)`).
 public enum FirstWeekday: Int, Codable, Hashable, Sendable, CaseIterable {
     case sunday = 1
@@ -98,6 +134,7 @@ public enum CalendarNameDisplayMode: String, Codable, Hashable, Sendable, CaseIt
 /// Persisted user preferences for Yotei.
 public struct YoteiPreferences: Codable, Hashable, Sendable {
     public var menuBarDisplayMode: MenuBarDisplayMode
+    public var menuBarTickerStyle: MenuBarTickerStyle
     public var menuBarSource: MenuBarCalendarSource
     public var hideEventWhenScreenSharing: Bool
     public var privacyCountdownOnly: Bool
@@ -115,13 +152,14 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
 
     public init(
         menuBarDisplayMode: MenuBarDisplayMode = .dateAndNextEvent,
+        menuBarTickerStyle: MenuBarTickerStyle = .stacked,
         menuBarSource: MenuBarCalendarSource = .followActiveSet,
         hideEventWhenScreenSharing: Bool = true,
         privacyCountdownOnly: Bool = false,
         skipAllDayInMenuBar: Bool = true,
         skipDeclinedInMenuBar: Bool = true,
         menuBarLookaheadHours: Int = 8,
-        maxMenuBarTitleLength: Int = 24,
+        maxMenuBarTitleLength: Int = 20,
         firstWeekday: FirstWeekday = .sunday,
         launchAtLogin: Bool = false,
         accountIcons: [String: String] = [:],
@@ -131,6 +169,7 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         calendarColorStyle: CalendarColorStyle = .vibrant
     ) {
         self.menuBarDisplayMode = menuBarDisplayMode
+        self.menuBarTickerStyle = menuBarTickerStyle
         self.menuBarSource = menuBarSource
         self.hideEventWhenScreenSharing = hideEventWhenScreenSharing
         self.privacyCountdownOnly = privacyCountdownOnly
@@ -153,6 +192,8 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
 
         self.menuBarDisplayMode = (try? container.decodeIfPresent(MenuBarDisplayMode.self, forKey: .menuBarDisplayMode))
             ?? defaults.menuBarDisplayMode
+        self.menuBarTickerStyle = (try? container.decodeIfPresent(MenuBarTickerStyle.self, forKey: .menuBarTickerStyle))
+            ?? defaults.menuBarTickerStyle
         self.menuBarSource = (try? container.decodeIfPresent(MenuBarCalendarSource.self, forKey: .menuBarSource))
             ?? defaults.menuBarSource
         self.hideEventWhenScreenSharing = (try? container.decodeIfPresent(Bool.self, forKey: .hideEventWhenScreenSharing))

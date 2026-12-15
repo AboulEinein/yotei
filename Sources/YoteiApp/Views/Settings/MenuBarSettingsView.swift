@@ -45,6 +45,13 @@ struct MenuBarSettingsView: View {
                     Text("Date Icon Only").tag(MenuBarDisplayMode.dateOnly)
                 }
 
+                Picker("Style", selection: tickerStyleBinding) {
+                    ForEach(MenuBarTickerStyle.allCases, id: \.self) { style in
+                        Text(style.displayName).tag(style)
+                    }
+                }
+                .disabled(store.setStore.preferences.menuBarDisplayMode == .dateOnly)
+
                 Picker("Events from", selection: menuBarSourceBinding) {
                     Text("Same as Popover").tag(MenuBarCalendarSource.followActiveSet)
                     Divider()
@@ -77,7 +84,7 @@ struct MenuBarSettingsView: View {
 
                     Slider(
                         value: maxTitleLengthSliderBinding,
-                        in: 14...36
+                        in: 10...36
                     )
 
                     Text("\(store.setStore.preferences.maxMenuBarTitleLength) chars")
@@ -86,6 +93,10 @@ struct MenuBarSettingsView: View {
                         .foregroundStyle(.secondary)
                         .frame(width: 56, alignment: .trailing)
                 }
+                .disabled(
+                    store.setStore.preferences.menuBarDisplayMode == .dateOnly
+                        || !store.setStore.preferences.menuBarTickerStyle.showsTitle
+                )
             }
 
             Section {
@@ -148,19 +159,7 @@ struct MenuBarSettingsView: View {
                 HStack(spacing: 10) {
                     Spacer()
 
-                    HStack(spacing: 5) {
-                        Image(nsImage: YoteiMenuBarIcon.dateBadgeImage(forDay: previewDayNumber))
-                            .renderingMode(.template)
-                            .foregroundStyle(.primary)
-
-                        if case .event(let payload) = previewTicker {
-                            Text(payload.formattedLabel)
-                                .font(.system(size: 13, weight: .regular))
-                                .monospacedDigit()
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                        }
-                    }
+                    previewStatusItemView
 
                     HStack(spacing: 8) {
                         Image(systemName: "wifi")
@@ -196,6 +195,42 @@ struct MenuBarSettingsView: View {
         }
     }
 
+    @ViewBuilder
+    private var previewStatusItemView: some View {
+        switch previewTicker {
+        case .dateOnly, .hiddenForPrivacy, .noUpcomingEvent:
+            Image(nsImage: YoteiMenuBarIcon.dateBadgeImage(forDay: previewDayNumber))
+                .renderingMode(.template)
+                .foregroundStyle(.primary)
+
+        case .event(let payload):
+            let usesNativeInline = !payload.isPrivacyCountdownOnly
+                && (payload.tickerStyle == .fullInline || payload.tickerStyle == .compactInline)
+
+            if usesNativeInline {
+                HStack(spacing: 5) {
+                    Image(nsImage: YoteiMenuBarIcon.dateBadgeImage(forDay: previewDayNumber))
+                        .renderingMode(.template)
+                        .foregroundStyle(.primary)
+
+                    Text(payload.tickerStyle == .compactInline ? payload.compactLabel : payload.formattedLabel)
+                        .font(.system(size: 13, weight: .regular))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+            } else {
+                Image(
+                    nsImage: YoteiMenuBarIcon.compositeStatusImage(
+                        day: previewDayNumber,
+                        payload: payload,
+                        colorStyle: store.setStore.preferences.calendarColorStyle
+                    )
+                )
+            }
+        }
+    }
+
     private var previewCaption: String {
         switch previewTicker {
         case .dateOnly:
@@ -205,7 +240,7 @@ struct MenuBarSettingsView: View {
         case .noUpcomingEvent:
             return "No upcoming event in set"
         case .event(let payload):
-            return payload.isPrivacyCountdownOnly ? "Countdown only" : "Live preview"
+            return payload.isPrivacyCountdownOnly ? "Countdown only" : payload.tickerStyle.displayName
         }
     }
 
@@ -231,6 +266,15 @@ struct MenuBarSettingsView: View {
             get: { store.setStore.preferences.menuBarDisplayMode },
             set: { newValue in
                 store.setStore.updatePreferences { $0.menuBarDisplayMode = newValue }
+            }
+        )
+    }
+
+    private var tickerStyleBinding: Binding<MenuBarTickerStyle> {
+        Binding(
+            get: { store.setStore.preferences.menuBarTickerStyle },
+            set: { newValue in
+                store.setStore.updatePreferences { $0.menuBarTickerStyle = newValue }
             }
         )
     }
@@ -299,7 +343,7 @@ struct MenuBarSettingsView: View {
         Binding(
             get: { Double(store.setStore.preferences.maxMenuBarTitleLength) },
             set: { newValue in
-                let clamped = max(14, min(36, Int(round(newValue))))
+                let clamped = max(10, min(36, Int(round(newValue))))
                 store.setStore.updatePreferences { $0.maxMenuBarTitleLength = clamped }
             }
         )

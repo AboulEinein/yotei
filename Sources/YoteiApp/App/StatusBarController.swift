@@ -98,7 +98,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         withObservationTracking {
             let ticker = store.menuBarTicker
             let now = store.now
-            updateStatusButton(ticker: ticker, now: now)
+            let colorStyle = store.setStore.preferences.calendarColorStyle
+            let tickerStyle = store.setStore.preferences.menuBarTickerStyle
+            _ = tickerStyle
+            updateStatusButton(ticker: ticker, now: now, colorStyle: colorStyle)
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 self?.observeAndUpdateStatusItem()
@@ -106,34 +109,56 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         }
     }
 
-    private func updateStatusButton(ticker: MenuBarTickerState, now: Date) {
+    private func updateStatusButton(
+        ticker: MenuBarTickerState,
+        now: Date,
+        colorStyle: CalendarColorStyle
+    ) {
         guard let button = statusItem.button else { return }
 
         let dayNumber = store.calendar.component(.day, from: now)
-        let icon = dateBadgeImage(forDay: dayNumber)
-        button.image = icon
 
         switch ticker {
         case .dateOnly, .hiddenForPrivacy, .noUpcomingEvent:
+            button.image = dateBadgeImage(forDay: dayNumber)
             button.imagePosition = .imageOnly
             button.title = ""
             button.attributedTitle = NSAttributedString(string: "")
             button.toolTip = ticker == .hiddenForPrivacy ? "Yotei (Privacy Mode)" : "Yotei"
 
         case .event(let payload):
-            let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
-            let attributes: [NSAttributedString.Key: Any] = [
-                .font: font
-            ]
-            button.imagePosition = .imageLeading
-            button.attributedTitle = NSAttributedString(
-                string: " \(payload.formattedLabel)",
-                attributes: attributes
-            )
             if payload.isPrivacyCountdownOnly {
                 button.toolTip = "Yotei — \(payload.formattedLabel)"
             } else {
                 button.toolTip = "Yotei — \(payload.event.title) (\(payload.countdownText))"
+            }
+
+            let usesNativeInlineText = !payload.isPrivacyCountdownOnly
+                && (payload.tickerStyle == .fullInline || payload.tickerStyle == .compactInline)
+
+            if usesNativeInlineText {
+                let inlineText = payload.tickerStyle == .compactInline
+                    ? payload.compactLabel
+                    : payload.formattedLabel
+                let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+                let attributes: [NSAttributedString.Key: Any] = [
+                    .font: font
+                ]
+                button.image = dateBadgeImage(forDay: dayNumber)
+                button.imagePosition = .imageLeading
+                button.attributedTitle = NSAttributedString(
+                    string: " \(inlineText)",
+                    attributes: attributes
+                )
+            } else {
+                button.image = YoteiMenuBarIcon.compositeStatusImage(
+                    day: dayNumber,
+                    payload: payload,
+                    colorStyle: colorStyle
+                )
+                button.imagePosition = .imageOnly
+                button.title = ""
+                button.attributedTitle = NSAttributedString(string: "")
             }
         }
     }
