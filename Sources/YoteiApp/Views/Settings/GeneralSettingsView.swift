@@ -35,6 +35,22 @@ struct GeneralSettingsView: View {
                         Text(style.displayName).tag(style)
                     }
                 }
+
+                HStack(spacing: 10) {
+                    Text("Popover transparency")
+                        .fixedSize()
+
+                    Slider(
+                        value: popoverTransparencySliderBinding,
+                        in: 0...100
+                    )
+
+                    Text("\(Int(round(store.setStore.preferences.clampedPopoverTransparency * 100)))%")
+                        .font(.callout)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                        .frame(width: 40, alignment: .trailing)
+                }
             }
 
             Section {
@@ -128,6 +144,16 @@ struct GeneralSettingsView: View {
             get: { store.setStore.preferences.calendarColorStyle },
             set: { newValue in
                 store.setStore.updatePreferences { $0.calendarColorStyle = newValue }
+            }
+        )
+    }
+
+    private var popoverTransparencySliderBinding: Binding<Double> {
+        Binding(
+            get: { round(store.setStore.preferences.clampedPopoverTransparency * 100) },
+            set: { newValue in
+                let clamped = min(1.0, max(0.0, round(newValue) / 100.0))
+                store.setStore.updatePreferences { $0.popoverTransparency = clamped }
             }
         )
     }

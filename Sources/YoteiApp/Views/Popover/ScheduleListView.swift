@@ -80,6 +80,9 @@ struct ScheduleListView: View {
             calendar: store.calendar
         )
 
+        let backdropOpacity = 1.0 - store.setStore.preferences.clampedPopoverTransparency
+        let headerBackingOpacity = backdropOpacity >= 0.99 ? 1.0 : min(1.0, backdropOpacity + 0.06)
+
         return HStack(spacing: 5) {
             Text(header.lead)
                 .font(.system(size: 11, weight: .semibold))
@@ -97,9 +100,9 @@ struct ScheduleListView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             Color(nsColor: .windowBackgroundColor)
-                .opacity(colorScheme == .dark ? 0.94 : 0.96)
+                .opacity(headerBackingOpacity)
         )
-        .background(.ultraThinMaterial)
+        .background(.regularMaterial)
     }
 
     @ViewBuilder

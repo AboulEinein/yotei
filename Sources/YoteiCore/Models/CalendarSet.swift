@@ -149,6 +149,12 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
     public var calendarNameDisplay: CalendarNameDisplayMode
     public var defaultCalendarApp: String
     public var calendarColorStyle: CalendarColorStyle
+    /// Popover glass transparency from `0.0` (opaque) to `1.0` (full native vibrancy). Defaults to `0.10` (10%).
+    public var popoverTransparency: Double
+
+    public var clampedPopoverTransparency: Double {
+        min(1.0, max(0.0, popoverTransparency))
+    }
 
     public init(
         menuBarDisplayMode: MenuBarDisplayMode = .dateAndNextEvent,
@@ -166,7 +172,8 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         calendarIcons: [String: String] = [:],
         calendarNameDisplay: CalendarNameDisplayMode = .onHover,
         defaultCalendarApp: String = "com.apple.iCal",
-        calendarColorStyle: CalendarColorStyle = .vibrant
+        calendarColorStyle: CalendarColorStyle = .vibrant,
+        popoverTransparency: Double = 0.10
     ) {
         self.menuBarDisplayMode = menuBarDisplayMode
         self.menuBarTickerStyle = menuBarTickerStyle
@@ -184,6 +191,7 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         self.calendarNameDisplay = calendarNameDisplay
         self.defaultCalendarApp = defaultCalendarApp
         self.calendarColorStyle = calendarColorStyle
+        self.popoverTransparency = min(1.0, max(0.0, popoverTransparency))
     }
 
     public init(from decoder: Decoder) throws {
@@ -222,5 +230,8 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
             ?? defaults.defaultCalendarApp
         self.calendarColorStyle = (try? container.decodeIfPresent(CalendarColorStyle.self, forKey: .calendarColorStyle))
             ?? defaults.calendarColorStyle
+        let decodedTransparency = (try? container.decodeIfPresent(Double.self, forKey: .popoverTransparency))
+            ?? defaults.popoverTransparency
+        self.popoverTransparency = min(1.0, max(0.0, decodedTransparency))
     }
 }

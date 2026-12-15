@@ -456,4 +456,25 @@ struct ScheduleEngineTests {
         #expect(ScheduleEngine.formatTerseDurationMinutes(60 * 60) == "1h")
         #expect(ScheduleEngine.formatTerseDurationMinutes(14 * 60) == "14m")
     }
+
+    @Test("popoverTransparency defaults to 10%, decodes backward-compatibly, and clamps out-of-range values")
+    func popoverTransparencyDefaultsAndClamping() throws {
+        #expect(YoteiPreferences().popoverTransparency == 0.10)
+        #expect(YoteiPreferences(popoverTransparency: -0.4).popoverTransparency == 0.0)
+        #expect(YoteiPreferences(popoverTransparency: 1.8).popoverTransparency == 1.0)
+
+        let legacyJSON = Data("{\"menuBarDisplayMode\":\"dateAndNextEvent\"}".utf8)
+        let decodedLegacy = try JSONDecoder().decode(YoteiPreferences.self, from: legacyJSON)
+        #expect(decodedLegacy.popoverTransparency == 0.10)
+
+        let outOfRangeJSON = Data("{\"popoverTransparency\":2.5}".utf8)
+        let decodedClamped = try JSONDecoder().decode(YoteiPreferences.self, from: outOfRangeJSON)
+        #expect(decodedClamped.popoverTransparency == 1.0)
+
+        let roundTripped = try JSONDecoder().decode(
+            YoteiPreferences.self,
+            from: JSONEncoder().encode(YoteiPreferences(popoverTransparency: 0.35))
+        )
+        #expect(roundTripped.popoverTransparency == 0.35)
+    }
 }

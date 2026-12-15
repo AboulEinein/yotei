@@ -22,6 +22,10 @@ struct PopoverRootView: View {
     let isMockMode: Bool
     let onOpenSettings: (SettingsTab) -> Void
 
+    private var popoverBackdropOpacity: Double {
+        1.0 - store.setStore.preferences.clampedPopoverTransparency
+    }
+
     var body: some View {
         Group {
             if let selectedEvent = store.selectedEvent {
@@ -50,6 +54,11 @@ struct PopoverRootView: View {
         }
         .frame(width: PopoverLayout.width)
         .frame(minHeight: PopoverLayout.minHeight, maxHeight: .infinity)
+        .background(
+            Color(nsColor: .windowBackgroundColor)
+                .opacity(popoverBackdropOpacity)
+                .ignoresSafeArea()
+        )
     }
 
     private var mainCalendarView: some View {
