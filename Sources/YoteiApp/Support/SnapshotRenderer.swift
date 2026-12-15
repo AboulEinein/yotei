@@ -41,7 +41,9 @@ enum SnapshotRenderer {
         store.setCalendarIcon("heart.fill", forCalendarID: MockCalendarIDs.family)
         store.setCalendarIcon("laptopcomputer", forCalendarID: MockCalendarIDs.engineering)
 
-        // 1. popover-dark.png (320x580, .darkAqua, active: Work + Personal, default On Hover names)
+        let popoverSize = NSSize(width: PopoverLayout.width, height: PopoverLayout.preferredHeight)
+
+        // 1. popover-dark.png (320x740, .darkAqua, active: Work + Personal, default On Hover names)
         if let workPersonalSet {
             store.setStore.selectSet(id: workPersonalSet.id)
         }
@@ -54,30 +56,30 @@ enum SnapshotRenderer {
         store.selectedEvent = nil
         await renderSnapshot(
             view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
-            size: NSSize(width: 320, height: 580),
+            size: popoverSize,
             appearanceName: .darkAqua,
             to: outputDir.appendingPathComponent("popover-dark.png")
         )
 
-        // 1b. popover-always-names-dark.png (320x580, .darkAqua, active: Work + Personal, Always calendar names)
+        // 1b. popover-always-names-dark.png (320x740, .darkAqua, active: Work + Personal, Always calendar names)
         store.setStore.updatePreferences { $0.calendarNameDisplay = .always }
         await renderSnapshot(
             view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
-            size: NSSize(width: 320, height: 580),
+            size: popoverSize,
             appearanceName: .darkAqua,
             to: outputDir.appendingPathComponent("popover-always-names-dark.png")
         )
         store.setStore.updatePreferences { $0.calendarNameDisplay = .onHover }
 
-        // 2. popover-light.png (320x580, .aqua, active: Work + Personal, menu bar pinned to Work)
+        // 2. popover-light.png (320x740, .aqua, active: Work + Personal, menu bar pinned to Work)
         await renderSnapshot(
             view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
-            size: NSSize(width: 320, height: 580),
+            size: popoverSize,
             appearanceName: .aqua,
             to: outputDir.appendingPathComponent("popover-light.png")
         )
 
-        // 3. popover-decoupled-nextup-dark.png (320x580, .darkAqua, active: Personal, menu bar pinned to Work)
+        // 3. popover-decoupled-nextup-dark.png (320x740, .darkAqua, active: Personal, menu bar pinned to Work)
         if let personalSet {
             store.setStore.selectSet(id: personalSet.id)
         }
@@ -87,12 +89,12 @@ enum SnapshotRenderer {
         store.selectedEvent = nil
         await renderSnapshot(
             view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
-            size: NSSize(width: 320, height: 580),
+            size: popoverSize,
             appearanceName: .darkAqua,
             to: outputDir.appendingPathComponent("popover-decoupled-nextup-dark.png")
         )
 
-        // 4. event-detail-dark.png (320x580, .darkAqua, inspecting imminent Zoom Design Review event)
+        // 4. event-detail-dark.png (320x740, .darkAqua, inspecting imminent Zoom Design Review event)
         if let workPersonalSet {
             store.setStore.selectSet(id: workPersonalSet.id)
         }
@@ -100,7 +102,7 @@ enum SnapshotRenderer {
             ?? store.events.first(where: { $0.meetingLink != nil })
         await renderSnapshot(
             view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
-            size: NSSize(width: 320, height: 580),
+            size: popoverSize,
             appearanceName: .darkAqua,
             to: outputDir.appendingPathComponent("event-detail-dark.png")
         )

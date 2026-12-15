@@ -56,7 +56,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
     // MARK: - Setup
 
     private func configurePopover() {
-        popover.contentSize = NSSize(width: 320, height: 580)
+        let initialHeight = PopoverLayout.height(forScreen: statusItem.button?.window?.screen ?? NSScreen.main)
+        popover.contentSize = NSSize(width: PopoverLayout.width, height: initialHeight)
         popover.behavior = .transient
         popover.animates = true
         popover.delegate = self
@@ -69,7 +70,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
                 self?.onOpenSettings(tab)
             }
         )
-        popover.contentViewController = NSHostingController(rootView: rootView)
+        let hostingController = NSHostingController(rootView: rootView)
+        hostingController.sizingOptions = []
+        popover.contentViewController = hostingController
     }
 
     private func configureStatusButton() {
@@ -174,6 +177,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
     private func openPopover() {
         guard let button = statusItem.button else { return }
+        let targetHeight = PopoverLayout.height(forScreen: button.window?.screen ?? NSScreen.main)
+        popover.contentSize = NSSize(width: PopoverLayout.width, height: targetHeight)
         store.syncTodayIfNeeded()
         store.selectedEvent = nil
         NSApp.activate(ignoringOtherApps: true)

@@ -1,5 +1,21 @@
+import AppKit
 import SwiftUI
 import YoteiCore
+
+enum PopoverLayout {
+    static let width: CGFloat = 320
+    static let preferredHeight: CGFloat = 740
+    static let minHeight: CGFloat = 520
+    static let screenVerticalMargin: CGFloat = 64
+
+    @MainActor
+    static func height(forScreen screen: NSScreen?) -> CGFloat {
+        guard let visibleHeight = screen?.visibleFrame.height else {
+            return preferredHeight
+        }
+        return min(preferredHeight, max(minHeight, floor(visibleHeight - screenVerticalMargin)))
+    }
+}
 
 struct PopoverRootView: View {
     let store: YoteiStore
@@ -32,7 +48,8 @@ struct PopoverRootView: View {
                 mainCalendarView
             }
         }
-        .frame(width: 320, height: 580)
+        .frame(width: PopoverLayout.width)
+        .frame(minHeight: PopoverLayout.minHeight, maxHeight: .infinity)
     }
 
     private var mainCalendarView: some View {
