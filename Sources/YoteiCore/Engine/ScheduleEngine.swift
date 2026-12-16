@@ -281,10 +281,7 @@ public enum ScheduleEngine {
         var upcoming: [CalendarEvent] = []
 
         for event in events {
-            guard effectiveSet.includes(calendarID: event.calendarID) else {
-                continue
-            }
-            if preferences.excludedFromMenuBarCalendarIDs.contains(event.calendarID) {
+            guard effectiveSet.includesInMenuBar(calendarID: event.calendarID) else {
                 continue
             }
             if preferences.skipAllDayInMenuBar && event.isAllDay {

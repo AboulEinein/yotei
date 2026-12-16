@@ -455,7 +455,11 @@ struct CalendarSetsSettingsView: View {
             suffix += 1
         }
         let ids = source.resolvedCalendarIDs(from: store.calendars)
-        let created = store.setStore.createSet(name: candidate, calendarIDs: ids)
+        let created = store.setStore.createSet(
+            name: candidate,
+            calendarIDs: ids,
+            menuBarExcludedCalendarIDs: source.menuBarExcludedCalendarIDs
+        )
         draftSetID = created.id
         draftName = created.name
         selectedSetID = created.id
@@ -548,7 +552,11 @@ private struct CalendarCheckboxRowView: View {
     @State private var isHoveringMenuBarToggle = false
 
     private var isExcludedFromMenuBar: Bool {
-        store.isExcludedFromMenuBar(calendarID: calendar.id)
+        store.isExcludedFromMenuBar(calendarID: calendar.id, in: set)
+    }
+
+    private var isIncludedInSet: Bool {
+        self.set.includes(calendarID: calendar.id)
     }
 
     private var isIncludedBinding: Binding<Bool> {
@@ -599,44 +607,46 @@ private struct CalendarCheckboxRowView: View {
 
             Spacer(minLength: 6)
 
-            Button {
-                store.setExcludedFromMenuBar(!isExcludedFromMenuBar, forCalendarID: calendar.id)
-            } label: {
-                if isExcludedFromMenuBar {
-                    HStack(spacing: 4) {
-                        Image(systemName: "menubar.rectangle")
-                            .font(.system(size: 10, weight: .medium))
-                        Text("Hidden in bar")
-                            .font(.system(size: 10.5, weight: .medium))
-                    }
-                    .foregroundStyle(Color(nsColor: .systemOrange))
-                    .padding(.horizontal, 6)
-                    .frame(height: 20)
-                    .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color(nsColor: .systemOrange).opacity(isHoveringMenuBarToggle ? 0.22 : 0.13))
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                } else {
-                    Image(systemName: "menubar.rectangle")
-                        .font(.system(size: 10.5, weight: .regular))
-                        .foregroundStyle(isHoveringMenuBarToggle ? .primary : .secondary)
-                        .opacity(isHoveringMenuBarToggle ? 0.95 : (isHoveringRow ? 0.72 : 0.25))
-                        .frame(width: 22, height: 20)
+            if isIncludedInSet {
+                Button {
+                    store.setExcludedFromMenuBar(!isExcludedFromMenuBar, forCalendarID: calendar.id, inSetID: set.id)
+                } label: {
+                    if isExcludedFromMenuBar {
+                        HStack(spacing: 4) {
+                            Image(systemName: "menubar.rectangle")
+                                .font(.system(size: 10, weight: .medium))
+                            Text("Hidden in bar")
+                                .font(.system(size: 10.5, weight: .medium))
+                        }
+                        .foregroundStyle(Color(nsColor: .systemOrange))
+                        .padding(.horizontal, 6)
+                        .frame(height: 20)
                         .background(
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(isHoveringMenuBarToggle ? Color.primary.opacity(0.09) : Color.clear)
+                                .fill(Color(nsColor: .systemOrange).opacity(isHoveringMenuBarToggle ? 0.22 : 0.13))
                         )
                         .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    } else {
+                        Image(systemName: "menubar.rectangle")
+                            .font(.system(size: 10.5, weight: .regular))
+                            .foregroundStyle(isHoveringMenuBarToggle ? .primary : .secondary)
+                            .opacity(isHoveringMenuBarToggle ? 0.95 : (isHoveringRow ? 0.72 : 0.25))
+                            .frame(width: 22, height: 20)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(isHoveringMenuBarToggle ? Color.primary.opacity(0.09) : Color.clear)
+                            )
+                            .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    }
                 }
+                .buttonStyle(.plain)
+                .onHover { isHoveringMenuBarToggle = $0 }
+                .help(
+                    isExcludedFromMenuBar
+                        ? "Excluded from menu bar upcoming events in “\(set.name)” (still shown in popover) — click to include"
+                        : "Shown in menu bar upcoming events for “\(set.name)” — click to exclude"
+                )
             }
-            .buttonStyle(.plain)
-            .onHover { isHoveringMenuBarToggle = $0 }
-            .help(
-                isExcludedFromMenuBar
-                    ? "Excluded from menu bar upcoming events (still shown in popover) — click to include"
-                    : "Shown in menu bar upcoming events — click to hide from menu bar"
-            )
 
             CalendarIconPickerButton(
                 calendar: calendar,

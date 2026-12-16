@@ -77,13 +77,18 @@ public final class CalendarSetStore {
     // MARK: - CRUD & Selection
 
     @discardableResult
-    public func createSet(name: String, calendarIDs: Set<String>) -> CalendarSet {
+    public func createSet(
+        name: String,
+        calendarIDs: Set<String>,
+        menuBarExcludedCalendarIDs: Set<String> = []
+    ) -> CalendarSet {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedName = trimmed.isEmpty ? "Untitled Set" : trimmed
         let newSet = CalendarSet(
             id: UUID(),
             name: resolvedName,
             calendarIDs: calendarIDs,
+            menuBarExcludedCalendarIDs: menuBarExcludedCalendarIDs,
             isAllCalendars: false
         )
 
@@ -105,12 +110,14 @@ public final class CalendarSetStore {
         }
         let existing = sets[index]
         if existing.isAllCalendars {
-            // Protect the built-in All Calendars set from losing its dynamic status.
+            // Protect the built-in All Calendars set from losing its dynamic status,
+            // while allowing per-calendar menu bar exclusions to be configured on it.
             let trimmed = updated.name.trimmingCharacters(in: .whitespacesAndNewlines)
             sets[index] = CalendarSet(
                 id: existing.id,
                 name: trimmed.isEmpty ? existing.name : trimmed,
                 calendarIDs: [],
+                menuBarExcludedCalendarIDs: updated.menuBarExcludedCalendarIDs,
                 isAllCalendars: true
             )
         } else {
@@ -119,11 +126,23 @@ public final class CalendarSetStore {
                 id: existing.id,
                 name: trimmed.isEmpty ? existing.name : trimmed,
                 calendarIDs: updated.calendarIDs,
+                menuBarExcludedCalendarIDs: updated.menuBarExcludedCalendarIDs,
                 isAllCalendars: false
             )
         }
         enforceInvariants()
         save()
+    }
+
+    /// Toggles whether `calendarID` is excluded from the menu bar upcoming-event ticker for `setID`.
+    public func setMenuBarExcluded(_ excluded: Bool, calendarID: String, inSetID setID: UUID) {
+        guard var target = set(withID: setID) else { return }
+        if excluded {
+            target.menuBarExcludedCalendarIDs.insert(calendarID)
+        } else {
+            target.menuBarExcludedCalendarIDs.remove(calendarID)
+        }
+        updateSet(target)
     }
 
     public func deleteSet(id: UUID) {

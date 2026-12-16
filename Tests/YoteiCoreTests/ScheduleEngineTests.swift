@@ -155,12 +155,21 @@ struct ScheduleEngineTests {
         #expect(state == .noUpcomingEvent)
     }
 
-    @Test("Excludes specific calendars from menu bar upcoming events while keeping them visible in the popover")
+    @Test("Excludes specific calendars per Calendar Set from menu bar upcoming events while keeping them visible in the popover")
     func excludesSpecificCalendarsFromMenuBarOnly() {
         let cal = Self.utcCalendar()
         let now = Self.makeDate(2026, 12, 13, hour: 10, minute: 0)
 
-        let familySet = CalendarSet(name: "All", calendarIDs: ["work", "shared-trainings"])
+        let workAndFamilySet = CalendarSet(
+            name: "Work + Family",
+            calendarIDs: ["work", "shared-trainings"],
+            menuBarExcludedCalendarIDs: ["shared-trainings"]
+        )
+        let weekendSet = CalendarSet(
+            name: "Weekend",
+            calendarIDs: ["shared-trainings"],
+            menuBarExcludedCalendarIDs: []
+        )
         let allSet = CalendarSet.makeAllCalendars()
 
         let trainingEvent = Self.makeEvent(
@@ -178,29 +187,38 @@ struct ScheduleEngineTests {
             end: Self.makeDate(2026, 12, 13, hour: 11, minute: 0)
         )
 
-        let prefs = YoteiPreferences(
-            menuBarDisplayMode: .dateAndNextEvent,
-            excludedFromMenuBarCalendarIDs: ["shared-trainings"]
-        )
+        let prefs = YoteiPreferences(menuBarDisplayMode: .dateAndNextEvent)
 
-        // Menu bar skips the excluded calendar and surfaces the next non-excluded event instead.
-        let ticker = ScheduleEngine.selectMenuBarNextEvent(
+        // In Work + Family, shared-trainings is excluded -> menu bar surfaces Design Review instead.
+        let workTicker = ScheduleEngine.selectMenuBarNextEvent(
             events: [trainingEvent, workEvent],
-            sets: [familySet, allSet],
-            activeSetID: familySet.id,
+            sets: [workAndFamilySet, weekendSet, allSet],
+            activeSetID: workAndFamilySet.id,
             preferences: prefs,
             now: now,
             isScreenSharing: false,
             calendar: cal
         )
-        #expect(ticker.tickerEvent?.event.id == "standup")
-        #expect(ticker.tickerEvent?.formattedLabel == "Design Review · in 18m")
+        #expect(workTicker.tickerEvent?.event.id == "standup")
+        #expect(workTicker.tickerEvent?.formattedLabel == "Design Review · in 18m")
 
-        // If only excluded calendar events exist, menu bar shows no upcoming event.
+        // In Weekend, shared-trainings is NOT excluded -> menu bar surfaces Daughter's Training!
+        let weekendTicker = ScheduleEngine.selectMenuBarNextEvent(
+            events: [trainingEvent, workEvent],
+            sets: [workAndFamilySet, weekendSet, allSet],
+            activeSetID: weekendSet.id,
+            preferences: prefs,
+            now: now,
+            isScreenSharing: false,
+            calendar: cal
+        )
+        #expect(weekendTicker.tickerEvent?.event.id == "training")
+
+        // If only excluded calendar events exist in the active set, menu bar shows no upcoming event.
         let onlyExcluded = ScheduleEngine.selectMenuBarNextEvent(
             events: [trainingEvent],
-            sets: [familySet, allSet],
-            activeSetID: familySet.id,
+            sets: [workAndFamilySet, weekendSet, allSet],
+            activeSetID: workAndFamilySet.id,
             preferences: prefs,
             now: now,
             isScreenSharing: false,
@@ -208,13 +226,13 @@ struct ScheduleEngineTests {
         )
         #expect(onlyExcluded == .noUpcomingEvent)
 
-        // Popover schedule sections and month grid STILL show the excluded calendar's event!
+        // Popover schedule sections STILL show the excluded calendar's event!
         let sections = ScheduleEngine.buildSections(
             selectedDate: now,
             now: now,
             horizonDays: 1,
             events: [trainingEvent, workEvent],
-            calendarSet: familySet,
+            calendarSet: workAndFamilySet,
             calendar: cal
         )
         let popoverEventIDs = sections.flatMap { $0.timedItems.map(\.event.id) }

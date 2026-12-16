@@ -8,18 +8,32 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
     public let id: UUID
     public var name: String
     public var calendarIDs: Set<String>
+    /// Calendar IDs hidden from the menu bar upcoming-event ticker when this set is active
+    /// (while remaining visible inside the popover).
+    public var menuBarExcludedCalendarIDs: Set<String>
     public let isAllCalendars: Bool
 
     public init(
         id: UUID = UUID(),
         name: String,
         calendarIDs: Set<String> = [],
+        menuBarExcludedCalendarIDs: Set<String> = [],
         isAllCalendars: Bool = false
     ) {
         self.id = id
         self.name = name
         self.calendarIDs = calendarIDs
+        self.menuBarExcludedCalendarIDs = menuBarExcludedCalendarIDs
         self.isAllCalendars = isAllCalendars
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.id = try container.decode(UUID.self, forKey: .id)
+        self.name = try container.decode(String.self, forKey: .name)
+        self.calendarIDs = try container.decode(Set<String>.self, forKey: .calendarIDs)
+        self.menuBarExcludedCalendarIDs = (try? container.decodeIfPresent(Set<String>.self, forKey: .menuBarExcludedCalendarIDs)) ?? []
+        self.isAllCalendars = try container.decode(Bool.self, forKey: .isAllCalendars)
     }
 
     public static func makeAllCalendars() -> CalendarSet {
@@ -27,6 +41,7 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
             id: allCalendarsID,
             name: "All Calendars",
             calendarIDs: [],
+            menuBarExcludedCalendarIDs: [],
             isAllCalendars: true
         )
     }
@@ -34,6 +49,11 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
     /// Returns `true` if `calendarID` belongs to this set.
     public func includes(calendarID: String) -> Bool {
         isAllCalendars || calendarIDs.contains(calendarID)
+    }
+
+    /// Returns `true` if `calendarID` belongs to this set and is not excluded from the menu bar ticker.
+    public func includesInMenuBar(calendarID: String) -> Bool {
+        includes(calendarID: calendarID) && !menuBarExcludedCalendarIDs.contains(calendarID)
     }
 
     /// Resolves the concrete set of calendar IDs against currently available calendars.
@@ -151,8 +171,6 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
     public var calendarColorStyle: CalendarColorStyle
     /// Popover glass transparency from `0.0` (opaque) to `1.0` (full native vibrancy). Defaults to `0.10` (10%).
     public var popoverTransparency: Double
-    /// Calendar IDs excluded from the menu bar upcoming-event ticker (while remaining visible inside the popover).
-    public var excludedFromMenuBarCalendarIDs: Set<String>
 
     public var clampedPopoverTransparency: Double {
         min(1.0, max(0.0, popoverTransparency))
@@ -175,8 +193,7 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         calendarNameDisplay: CalendarNameDisplayMode = .onHover,
         defaultCalendarApp: String = "com.apple.iCal",
         calendarColorStyle: CalendarColorStyle = .vibrant,
-        popoverTransparency: Double = 0.10,
-        excludedFromMenuBarCalendarIDs: Set<String> = []
+        popoverTransparency: Double = 0.10
     ) {
         self.menuBarDisplayMode = menuBarDisplayMode
         self.menuBarTickerStyle = menuBarTickerStyle
@@ -195,7 +212,6 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         self.defaultCalendarApp = defaultCalendarApp
         self.calendarColorStyle = calendarColorStyle
         self.popoverTransparency = min(1.0, max(0.0, popoverTransparency))
-        self.excludedFromMenuBarCalendarIDs = excludedFromMenuBarCalendarIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -237,7 +253,5 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         let decodedTransparency = (try? container.decodeIfPresent(Double.self, forKey: .popoverTransparency))
             ?? defaults.popoverTransparency
         self.popoverTransparency = min(1.0, max(0.0, decodedTransparency))
-        self.excludedFromMenuBarCalendarIDs = (try? container.decodeIfPresent(Set<String>.self, forKey: .excludedFromMenuBarCalendarIDs))
-            ?? defaults.excludedFromMenuBarCalendarIDs
     }
 }

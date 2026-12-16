@@ -149,8 +149,8 @@ enum SnapshotRenderer {
         // 6. settings-sets-dark.png (640x440, .darkAqua, CalendarSetsSettingsView)
         if let workPersonalSet {
             store.setStore.selectSet(id: workPersonalSet.id)
+            store.setExcludedFromMenuBar(true, forCalendarID: MockCalendarIDs.family, inSetID: workPersonalSet.id)
         }
-        store.setExcludedFromMenuBar(true, forCalendarID: MockCalendarIDs.family)
         await renderSnapshot(
             view: CalendarSetsSettingsView(store: store),
             size: NSSize(width: 640, height: 440),

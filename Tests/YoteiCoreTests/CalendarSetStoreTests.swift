@@ -29,11 +29,14 @@ struct CalendarSetStoreTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         let store1 = CalendarSetStore(storageURL: url)
-        _ = store1.createSet(name: "Work", calendarIDs: ["cal-w1", "cal-w2"])
+        let work = store1.createSet(
+            name: "Work",
+            calendarIDs: ["cal-w1", "cal-w2"],
+            menuBarExcludedCalendarIDs: ["cal-w2"]
+        )
         let personal = store1.createSet(name: "Personal", calendarIDs: ["cal-p1"])
         store1.selectSet(id: personal.id)
         store1.updatePreferences { prefs in
-            prefs.excludedFromMenuBarCalendarIDs = ["cal-w2"]
             prefs.firstWeekday = .monday
             prefs.menuBarLookaheadHours = 4
             prefs.privacyCountdownOnly = true
@@ -43,7 +46,8 @@ struct CalendarSetStoreTests {
         #expect(store2.sets.count == 3)
         #expect(store2.activeSetID == personal.id)
         #expect(store2.preferences.menuBarSource == .followActiveSet)
-        #expect(store2.preferences.excludedFromMenuBarCalendarIDs == ["cal-w2"])
+        #expect(store2.set(withID: work.id)?.menuBarExcludedCalendarIDs == ["cal-w2"])
+        #expect(store2.set(withID: personal.id)?.menuBarExcludedCalendarIDs.isEmpty == true)
         #expect(store2.preferences.firstWeekday == .monday)
         #expect(store2.preferences.menuBarLookaheadHours == 4)
         #expect(store2.preferences.privacyCountdownOnly == true)
@@ -127,12 +131,18 @@ struct CalendarSetStoreTests {
         let initialTicker = try #require(yotei.menuBarTicker.tickerEvent)
         #expect(initialTicker.event.title == "Design Review")
 
-        // Excluding that event's calendar hides "Design Review" from the menu bar while keeping it in the popover!
+        // Excluding that event's calendar in Work hides "Design Review" from the menu bar
+        // while keeping it in the popover and leaving other sets (e.g. Work + Personal) unaffected!
         let excludedCalID = initialTicker.event.calendarID
-        yotei.setExcludedFromMenuBar(true, forCalendarID: excludedCalID)
-        #expect(yotei.isExcludedFromMenuBar(calendarID: excludedCalID) == true)
+        yotei.setExcludedFromMenuBar(true, forCalendarID: excludedCalID, inSetID: workSet.id)
+        #expect(yotei.isExcludedFromMenuBar(calendarID: excludedCalID, in: yotei.activeSet) == true)
         #expect(yotei.menuBarTicker.tickerEvent?.event.title != "Design Review")
         let popoverTitles = yotei.scheduleSections.flatMap { $0.timedItems.map(\.event.title) }
         #expect(popoverTitles.contains("Design Review"))
+
+        let combinedSet = setStore.sets.first { $0.name == "Work + Personal" }!
+        setStore.selectSet(id: combinedSet.id)
+        #expect(yotei.isExcludedFromMenuBar(calendarID: excludedCalID, in: yotei.activeSet) == false)
+        #expect(yotei.menuBarTicker.tickerEvent?.event.title == "Design Review")
     }
 }
