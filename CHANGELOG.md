@@ -5,6 +5,18 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-16
+
+### Added
+
+- **Visual 4×4 Icon Grid Picker** — Replaced text-only dropdown menus for account and calendar icons with a visual 4×4 SF Symbol grid popover so every icon can be previewed before selecting.
+- **Per-Calendar-Set Menu Bar Exclusions** — Exclude noisy calendars from menu bar upcoming events independently per Calendar Set (including *All Calendars*) while keeping them visible in the popover.
+
+### Changed
+
+- **Redesigned Calendar Sets Table UI** — Replaced hidden hover glyphs with a pinned `Calendar | Popover | Menu Bar | Icon` column header bar and clear native checkboxes per calendar, plus an excluded-count summary in the set header.
+- **Menu Bar Follows Active Calendar Set** — Simplified menu bar event selection so the ticker always tracks the active Calendar Set (honoring that set's per-calendar Menu Bar checkboxes).
+
 ## [0.1.3] - 2026-12-15
 
 ### Added
