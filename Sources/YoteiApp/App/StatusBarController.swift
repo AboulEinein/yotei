@@ -286,39 +286,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
         menu.addItem(.separator())
 
-        // Menu Bar Shows submenu
-        let menuBarShowsItem = NSMenuItem(title: "Menu Bar Shows", action: nil, keyEquivalent: "")
-        let submenu = NSMenu(title: "Menu Bar Shows")
-
-        let followItem = NSMenuItem(
-            title: "Same as Popover",
-            action: #selector(selectMenuBarFollowActiveSet(_:)),
-            keyEquivalent: ""
-        )
-        followItem.target = self
-        if case .followActiveSet = store.setStore.preferences.menuBarSource {
-            followItem.state = .on
-        }
-        submenu.addItem(followItem)
-        submenu.addItem(.separator())
-
-        for set in store.setStore.sets {
-            let setItem = NSMenuItem(
-                title: set.name,
-                action: #selector(selectMenuBarPinnedSet(_:)),
-                keyEquivalent: ""
-            )
-            setItem.target = self
-            setItem.representedObject = set.id
-            if case .set(let pinnedID) = store.setStore.preferences.menuBarSource, pinnedID == set.id {
-                setItem.state = .on
-            }
-            submenu.addItem(setItem)
-        }
-
-        menuBarShowsItem.submenu = submenu
-        menu.addItem(menuBarShowsItem)
-
         // Hide Event Text (Privacy)
         let privacyItem = NSMenuItem(
             title: "Hide Event Text (Privacy)",
@@ -403,15 +370,6 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
     @objc private func selectCalendarSetFromMenu(_ sender: NSMenuItem) {
         guard let setID = sender.representedObject as? UUID else { return }
         store.setStore.selectSet(id: setID)
-    }
-
-    @objc private func selectMenuBarFollowActiveSet(_ sender: NSMenuItem) {
-        store.setStore.updatePreferences { $0.menuBarSource = .followActiveSet }
-    }
-
-    @objc private func selectMenuBarPinnedSet(_ sender: NSMenuItem) {
-        guard let setID = sender.representedObject as? UUID else { return }
-        store.setStore.updatePreferences { $0.menuBarSource = .set(setID) }
     }
 
     @objc private func toggleManualPrivacy(_ sender: NSMenuItem) {

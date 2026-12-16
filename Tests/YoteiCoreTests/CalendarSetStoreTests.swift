@@ -29,11 +29,11 @@ struct CalendarSetStoreTests {
         defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
 
         let store1 = CalendarSetStore(storageURL: url)
-        let work = store1.createSet(name: "Work", calendarIDs: ["cal-w1", "cal-w2"])
+        _ = store1.createSet(name: "Work", calendarIDs: ["cal-w1", "cal-w2"])
         let personal = store1.createSet(name: "Personal", calendarIDs: ["cal-p1"])
         store1.selectSet(id: personal.id)
         store1.updatePreferences { prefs in
-            prefs.menuBarSource = .set(work.id)
+            prefs.excludedFromMenuBarCalendarIDs = ["cal-w2"]
             prefs.firstWeekday = .monday
             prefs.menuBarLookaheadHours = 4
             prefs.privacyCountdownOnly = true
@@ -42,7 +42,8 @@ struct CalendarSetStoreTests {
         let store2 = CalendarSetStore(storageURL: url)
         #expect(store2.sets.count == 3)
         #expect(store2.activeSetID == personal.id)
-        #expect(store2.preferences.menuBarSource == .set(work.id))
+        #expect(store2.preferences.menuBarSource == .followActiveSet)
+        #expect(store2.preferences.excludedFromMenuBarCalendarIDs == ["cal-w2"])
         #expect(store2.preferences.firstWeekday == .monday)
         #expect(store2.preferences.menuBarLookaheadHours == 4)
         #expect(store2.preferences.privacyCountdownOnly == true)
@@ -94,8 +95,8 @@ struct CalendarSetStoreTests {
         #expect(store.activeSetID == work.id)
     }
 
-    @Test("YoteiStore integrates MockCalendarProvider, seeding, month grid, and decoupled pinned Next Up")
-    func integratesYoteiStoreEndToEnd() async {
+    @Test("YoteiStore integrates MockCalendarProvider, seeding, active-set ticker, and per-calendar menu bar exclusions")
+    func integratesYoteiStoreEndToEnd() async throws {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(secondsFromGMT: 0)!
         let anchor = cal.date(from: DateComponents(timeZone: cal.timeZone, year: 2026, month: 12, day: 13, hour: 10, minute: 0))!
@@ -121,15 +122,17 @@ struct CalendarSetStoreTests {
         #expect(setStore.sets.count == 4)
 
         let workSet = setStore.sets.first { $0.name == "Work" }!
-        let personalSet = setStore.sets.first { $0.name == "Personal" }!
+        setStore.selectSet(id: workSet.id)
+        #expect(yotei.isMenuBarDecoupled == false)
+        let initialTicker = try #require(yotei.menuBarTicker.tickerEvent)
+        #expect(initialTicker.event.title == "Design Review")
 
-        // Pin menu bar to Work while viewing Personal in popover.
-        setStore.updatePreferences { $0.menuBarSource = .set(workSet.id) }
-        setStore.selectSet(id: personalSet.id)
-
-        #expect(yotei.isMenuBarDecoupled == true)
-        #expect(yotei.pinnedNextUpEvent != nil)
-        #expect(yotei.pinnedNextUpEvent?.event.title == "Design Review")
-        #expect(yotei.pinnedNextUpEvent?.isHiddenFromActivePopoverSet == true)
+        // Excluding that event's calendar hides "Design Review" from the menu bar while keeping it in the popover!
+        let excludedCalID = initialTicker.event.calendarID
+        yotei.setExcludedFromMenuBar(true, forCalendarID: excludedCalID)
+        #expect(yotei.isExcludedFromMenuBar(calendarID: excludedCalID) == true)
+        #expect(yotei.menuBarTicker.tickerEvent?.event.title != "Design Review")
+        let popoverTitles = yotei.scheduleSections.flatMap { $0.timedItems.map(\.event.title) }
+        #expect(popoverTitles.contains("Design Review"))
     }
 }

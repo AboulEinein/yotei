@@ -140,15 +140,12 @@ struct ScheduleEngineTests {
             end: Self.makeDate(2026, 12, 13, hour: 11, minute: 0)
         )
 
-        let prefs = YoteiPreferences(
-            menuBarDisplayMode: .dateAndNextEvent,
-            menuBarSource: .set(workSet.id)
-        )
-
+        // Menu bar follows the active set (Work) and never falls back to Personal calendars outside the active set.
+        let prefs = YoteiPreferences(menuBarDisplayMode: .dateAndNextEvent)
         let state = ScheduleEngine.selectMenuBarNextEvent(
             events: [personalEvent],
             sets: [workSet, personalSet, allSet],
-            activeSetID: personalSet.id,
+            activeSetID: workSet.id,
             preferences: prefs,
             now: now,
             isScreenSharing: false,
@@ -158,15 +155,21 @@ struct ScheduleEngineTests {
         #expect(state == .noUpcomingEvent)
     }
 
-    @Test("Detects decoupled menu bar event hidden from active popover set")
-    func detectsDecoupledHiddenFromActivePopoverSet() {
+    @Test("Excludes specific calendars from menu bar upcoming events while keeping them visible in the popover")
+    func excludesSpecificCalendarsFromMenuBarOnly() {
         let cal = Self.utcCalendar()
         let now = Self.makeDate(2026, 12, 13, hour: 10, minute: 0)
 
-        let workSet = CalendarSet(name: "Work", calendarIDs: ["work"])
-        let personalSet = CalendarSet(name: "Personal", calendarIDs: ["personal"])
+        let familySet = CalendarSet(name: "All", calendarIDs: ["work", "shared-trainings"])
         let allSet = CalendarSet.makeAllCalendars()
 
+        let trainingEvent = Self.makeEvent(
+            id: "training",
+            calendarID: "shared-trainings",
+            title: "Daughter's Training",
+            start: Self.makeDate(2026, 12, 13, hour: 10, minute: 10),
+            end: Self.makeDate(2026, 12, 13, hour: 11, minute: 0)
+        )
         let workEvent = Self.makeEvent(
             id: "standup",
             calendarID: "work",
@@ -177,34 +180,46 @@ struct ScheduleEngineTests {
 
         let prefs = YoteiPreferences(
             menuBarDisplayMode: .dateAndNextEvent,
-            menuBarSource: .set(workSet.id)
+            excludedFromMenuBarCalendarIDs: ["shared-trainings"]
         )
 
-        // Popover is viewing Personal, menu bar is pinned to Work -> hiddenFromActivePopoverSet == true.
-        let decoupled = ScheduleEngine.selectMenuBarNextEvent(
-            events: [workEvent],
-            sets: [workSet, personalSet, allSet],
-            activeSetID: personalSet.id,
+        // Menu bar skips the excluded calendar and surfaces the next non-excluded event instead.
+        let ticker = ScheduleEngine.selectMenuBarNextEvent(
+            events: [trainingEvent, workEvent],
+            sets: [familySet, allSet],
+            activeSetID: familySet.id,
             preferences: prefs,
             now: now,
             isScreenSharing: false,
             calendar: cal
         )
-        #expect(decoupled.tickerEvent?.event.id == "standup")
-        #expect(decoupled.tickerEvent?.isHiddenFromActivePopoverSet == true)
-        #expect(decoupled.tickerEvent?.formattedLabel == "Design Review · in 18m")
+        #expect(ticker.tickerEvent?.event.id == "standup")
+        #expect(ticker.tickerEvent?.formattedLabel == "Design Review · in 18m")
 
-        // Popover is viewing Work -> hiddenFromActivePopoverSet == false.
-        let coupled = ScheduleEngine.selectMenuBarNextEvent(
-            events: [workEvent],
-            sets: [workSet, personalSet, allSet],
-            activeSetID: workSet.id,
+        // If only excluded calendar events exist, menu bar shows no upcoming event.
+        let onlyExcluded = ScheduleEngine.selectMenuBarNextEvent(
+            events: [trainingEvent],
+            sets: [familySet, allSet],
+            activeSetID: familySet.id,
             preferences: prefs,
             now: now,
             isScreenSharing: false,
             calendar: cal
         )
-        #expect(coupled.tickerEvent?.isHiddenFromActivePopoverSet == false)
+        #expect(onlyExcluded == .noUpcomingEvent)
+
+        // Popover schedule sections and month grid STILL show the excluded calendar's event!
+        let sections = ScheduleEngine.buildSections(
+            selectedDate: now,
+            now: now,
+            horizonDays: 1,
+            events: [trainingEvent, workEvent],
+            calendarSet: familySet,
+            calendar: cal
+        )
+        let popoverEventIDs = sections.flatMap { $0.timedItems.map(\.event.id) }
+        #expect(popoverEventIDs.contains("training"))
+        #expect(popoverEventIDs.contains("standup"))
     }
 
     @Test("Prioritizes upcoming event within 15m over currently in-progress event")

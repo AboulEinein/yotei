@@ -6,15 +6,9 @@ struct PopoverFooterView: View {
     let onOpenSettings: (SettingsTab) -> Void
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var isHoveringMenuBarIcon = false
     @State private var isHoveringPrivacyIcon = false
     @State private var isHoveringSetCapsule = false
     @State private var isHoveringSettings = false
-
-    private var decoupledSetName: String? {
-        guard store.isMenuBarDecoupled else { return nil }
-        return store.effectiveMenuBarSet?.name
-    }
 
     private var activeSetColors: [CalendarColor] {
         YoteiActions.indicatorColors(for: store.activeSet, calendars: store.calendars, limit: 3)
@@ -23,49 +17,8 @@ struct PopoverFooterView: View {
     var body: some View {
         ZStack {
             HStack(spacing: 4) {
-                // Left: icon-only status buttons shown only when relevant
+                // Left: privacy status icon shown only when active
                 HStack(spacing: 2) {
-                    if let menuBarSetName = decoupledSetName {
-                        Menu {
-                            Button {
-                                store.setStore.updatePreferences { $0.menuBarSource = .followActiveSet }
-                            } label: {
-                                Text("Same as Popover")
-                            }
-
-                            Divider()
-
-                            ForEach(store.setStore.sets) { set in
-                                Button {
-                                    store.setStore.updatePreferences { $0.menuBarSource = .set(set.id) }
-                                } label: {
-                                    HStack {
-                                        if case .set(let pinnedID) = store.setStore.preferences.menuBarSource,
-                                           pinnedID == set.id {
-                                            Image(systemName: "checkmark")
-                                        }
-                                        Text(set.name)
-                                    }
-                                }
-                            }
-                        } label: {
-                            Image(systemName: "menubar.rectangle")
-                                .font(.system(size: 11.5, weight: .medium))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 22, height: 22)
-                                .background(
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(isHoveringMenuBarIcon ? Color.primary.opacity(0.08) : Color.clear)
-                                )
-                                .contentShape(Rectangle())
-                        }
-                        .menuStyle(.button)
-                        .buttonStyle(.plain)
-                        .menuIndicator(.hidden)
-                        .onHover { isHoveringMenuBarIcon = $0 }
-                        .help("Menu bar: \(menuBarSetName)")
-                    }
-
                     if store.isMenuBarHiddenForPrivacy {
                         Button {
                             if store.screenSharingMonitor.manualPrivacyMode {
@@ -134,37 +87,6 @@ struct PopoverFooterView: View {
                                 Image(systemName: "checkmark")
                             }
                             Text(setMenuTitle(set: set, index: index))
-                        }
-                    }
-                }
-            }
-
-            Divider()
-
-            Menu("Menu Bar Shows") {
-                Button {
-                    store.setStore.updatePreferences { $0.menuBarSource = .followActiveSet }
-                } label: {
-                    HStack {
-                        if case .followActiveSet = store.setStore.preferences.menuBarSource {
-                            Image(systemName: "checkmark")
-                        }
-                        Text("Same as Popover")
-                    }
-                }
-
-                Divider()
-
-                ForEach(store.setStore.sets) { set in
-                    Button {
-                        store.setStore.updatePreferences { $0.menuBarSource = .set(set.id) }
-                    } label: {
-                        HStack {
-                            if case .set(let pinnedID) = store.setStore.preferences.menuBarSource,
-                               pinnedID == set.id {
-                                Image(systemName: "checkmark")
-                            }
-                            Text(set.name)
                         }
                     }
                 }

@@ -60,7 +60,7 @@ struct CalendarSetsSettingsView: View {
             Divider()
 
             HStack {
-                Text("⌘1–⌘9 switch sets in the popover. Drag to reorder.")
+                Text("⌘1–⌘9 switch sets. Drag to reorder. Hide noisy calendars from the menu bar with ▭.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -179,15 +179,6 @@ struct CalendarSetsSettingsView: View {
                         }
                     }
                     .disabled(selectedSet == nil)
-
-                    Divider()
-
-                    Button("Use for Menu Bar") {
-                        if let set = selectedSet {
-                            store.setStore.updatePreferences { $0.menuBarSource = .set(set.id) }
-                        }
-                    }
-                    .disabled(selectedSet == nil)
                 } label: {
                     Image(systemName: "ellipsis.circle")
                         .font(.system(size: 12, weight: .regular))
@@ -207,26 +198,12 @@ struct CalendarSetsSettingsView: View {
     }
 
     private func setListRow(set: CalendarSet, index: Int) -> some View {
-        let isPinnedToMenuBar: Bool = {
-            if case .set(let pinnedID) = store.setStore.preferences.menuBarSource {
-                return pinnedID == set.id
-            }
-            return false
-        }()
-
-        return HStack(spacing: 6) {
+        HStack(spacing: 6) {
             Text(set.name)
                 .font(.body)
                 .lineLimit(1)
 
             Spacer(minLength: 4)
-
-            if isPinnedToMenuBar {
-                Image(systemName: "menubar.rectangle")
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .help("Shown in Menu Bar")
-            }
 
             if index < 9 {
                 Text("⌘\(index + 1)")
@@ -263,20 +240,6 @@ struct CalendarSetsSettingsView: View {
     private func detailHeader(for set: CalendarSet) -> some View {
         let includedCount = set.resolvedCalendarIDs(from: store.calendars).count
         let totalCount = store.calendars.count
-
-        let menuBarToggleBinding = Binding<Bool>(
-            get: {
-                if case .set(let pinnedID) = store.setStore.preferences.menuBarSource {
-                    return pinnedID == set.id
-                }
-                return false
-            },
-            set: { isOn in
-                store.setStore.updatePreferences {
-                    $0.menuBarSource = isOn ? .set(set.id) : .followActiveSet
-                }
-            }
-        )
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -344,14 +307,6 @@ struct CalendarSetsSettingsView: View {
                         .controlSize(.small)
                     }
                 }
-            }
-
-            HStack {
-                Toggle("Show this set in the menu bar", isOn: menuBarToggleBinding)
-                    .toggleStyle(.switch)
-                    .controlSize(.mini)
-                    .font(.callout)
-                Spacer()
             }
         }
         .padding(.horizontal, 16)
@@ -521,6 +476,7 @@ private struct AccountIconPickerButton: View {
     let store: YoteiStore
 
     @State private var isHovering = false
+    @State private var isShowingPicker = false
 
     private var overrideValue: String? {
         store.setStore.preferences.accountIcons[accountID]
@@ -540,37 +496,8 @@ private struct AccountIconPickerButton: View {
     }
 
     var body: some View {
-        Menu {
-            Toggle(
-                isOn: Binding(
-                    get: { overrideValue == nil },
-                    set: { _ in store.setAccountIcon(nil, forAccountID: accountID) }
-                )
-            ) {
-                Label("Auto (\(defaultLabel))", systemImage: defaultSymbol)
-            }
-
-            Toggle(
-                isOn: Binding(
-                    get: { overrideValue == "" },
-                    set: { _ in store.setAccountIcon("", forAccountID: accountID) }
-                )
-            ) {
-                Label("None (Hide Icon)", systemImage: "minus.circle")
-            }
-
-            Divider()
-
-            ForEach(AccountIconCatalog.choices) { choice in
-                Toggle(
-                    isOn: Binding(
-                        get: { overrideValue == choice.symbolName },
-                        set: { _ in store.setAccountIcon(choice.symbolName, forAccountID: accountID) }
-                    )
-                ) {
-                    Label(choice.label, systemImage: choice.symbolName)
-                }
-            }
+        Button {
+            isShowingPicker.toggle()
         } label: {
             HStack(spacing: 2.5) {
                 Image(systemName: currentSymbol ?? "minus.circle")
@@ -586,15 +513,28 @@ private struct AccountIconPickerButton: View {
             .frame(height: 20)
             .background(
                 RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .fill(isHovering ? Color.primary.opacity(0.11) : Color.primary.opacity(0.05))
+                    .fill(isHovering || isShowingPicker ? Color.primary.opacity(0.11) : Color.primary.opacity(0.05))
             )
             .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .onHover { isHovering = $0 }
         .help("Choose icon for \(accountTitle)")
+        .popover(isPresented: $isShowingPicker, arrowEdge: .bottom) {
+            IconPickerPopoverView(
+                title: "\(accountTitle) Icon",
+                defaultOptionTitle: "Auto (\(defaultLabel))",
+                defaultOptionSymbol: defaultSymbol,
+                noneOptionTitle: "None (Hide Icon)",
+                noneOptionSymbol: "minus.circle",
+                selectedValue: overrideValue,
+                accentColor: .accentColor,
+                onSelect: { newValue in
+                    store.setAccountIcon(newValue, forAccountID: accountID)
+                    isShowingPicker = false
+                }
+            )
+        }
     }
 }
 
@@ -605,6 +545,11 @@ private struct CalendarCheckboxRowView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHoveringRow = false
+    @State private var isHoveringMenuBarToggle = false
+
+    private var isExcludedFromMenuBar: Bool {
+        store.isExcludedFromMenuBar(calendarID: calendar.id)
+    }
 
     private var isIncludedBinding: Binding<Bool> {
         Binding(
@@ -625,7 +570,7 @@ private struct CalendarCheckboxRowView: View {
     }
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Toggle(isOn: isIncludedBinding) {
                 HStack(spacing: 8) {
                     Circle()
@@ -652,7 +597,46 @@ private struct CalendarCheckboxRowView: View {
             .toggleStyle(.checkbox)
             .disabled(set.isAllCalendars)
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
+
+            Button {
+                store.setExcludedFromMenuBar(!isExcludedFromMenuBar, forCalendarID: calendar.id)
+            } label: {
+                if isExcludedFromMenuBar {
+                    HStack(spacing: 4) {
+                        Image(systemName: "menubar.rectangle")
+                            .font(.system(size: 10, weight: .medium))
+                        Text("Hidden in bar")
+                            .font(.system(size: 10.5, weight: .medium))
+                    }
+                    .foregroundStyle(Color(nsColor: .systemOrange))
+                    .padding(.horizontal, 6)
+                    .frame(height: 20)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(Color(nsColor: .systemOrange).opacity(isHoveringMenuBarToggle ? 0.22 : 0.13))
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                } else {
+                    Image(systemName: "menubar.rectangle")
+                        .font(.system(size: 10.5, weight: .regular))
+                        .foregroundStyle(isHoveringMenuBarToggle ? .primary : .secondary)
+                        .opacity(isHoveringMenuBarToggle ? 0.95 : (isHoveringRow ? 0.72 : 0.25))
+                        .frame(width: 22, height: 20)
+                        .background(
+                            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                .fill(isHoveringMenuBarToggle ? Color.primary.opacity(0.09) : Color.clear)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+            }
+            .buttonStyle(.plain)
+            .onHover { isHoveringMenuBarToggle = $0 }
+            .help(
+                isExcludedFromMenuBar
+                    ? "Excluded from menu bar upcoming events (still shown in popover) — click to include"
+                    : "Shown in menu bar upcoming events — click to hide from menu bar"
+            )
 
             CalendarIconPickerButton(
                 calendar: calendar,
@@ -671,6 +655,7 @@ private struct CalendarIconPickerButton: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHovering = false
+    @State private var isShowingPicker = false
 
     private var swatchColor: Color {
         calendar.color.swiftUIColor(
@@ -710,37 +695,8 @@ private struct CalendarIconPickerButton: View {
     }
 
     var body: some View {
-        Menu {
-            Toggle(
-                isOn: Binding(
-                    get: { overrideValue == nil },
-                    set: { _ in store.setCalendarIcon(nil, forCalendarID: calendar.id) }
-                )
-            ) {
-                Label(inheritMenuTitle, systemImage: inheritedAccountSymbol ?? "circle.fill")
-            }
-
-            Toggle(
-                isOn: Binding(
-                    get: { overrideValue == "" },
-                    set: { _ in store.setCalendarIcon("", forCalendarID: calendar.id) }
-                )
-            ) {
-                Label("Dot Only", systemImage: "circle.fill")
-            }
-
-            Divider()
-
-            ForEach(AccountIconCatalog.choices) { choice in
-                Toggle(
-                    isOn: Binding(
-                        get: { overrideValue == choice.symbolName },
-                        set: { _ in store.setCalendarIcon(choice.symbolName, forCalendarID: calendar.id) }
-                    )
-                ) {
-                    Label(choice.label, systemImage: choice.symbolName)
-                }
-            }
+        Button {
+            isShowingPicker.toggle()
         } label: {
             if let customSymbol {
                 HStack(spacing: 3) {
@@ -757,7 +713,7 @@ private struct CalendarIconPickerButton: View {
                 .frame(height: 20)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(swatchColor.opacity(isHovering ? 0.22 : 0.13))
+                        .fill(swatchColor.opacity(isHovering || isShowingPicker ? 0.22 : 0.13))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else {
@@ -765,34 +721,189 @@ private struct CalendarIconPickerButton: View {
                     if overrideValue == "" {
                         Image(systemName: "circle.fill")
                             .font(.system(size: 6.5, weight: .regular))
-                            .foregroundStyle(isHovering ? .secondary : .tertiary)
+                            .foregroundStyle(isHovering || isShowingPicker ? .secondary : .tertiary)
                             .frame(width: 13, alignment: .center)
                     } else {
                         Image(systemName: inheritedAccountSymbol ?? "circle.fill")
                             .font(.system(size: 10, weight: .regular))
-                            .foregroundStyle(isHovering ? .secondary : .tertiary)
-                            .opacity(isHovering ? 0.95 : (isRowHovering ? 0.75 : 0.42))
+                            .foregroundStyle(isHovering || isShowingPicker ? .secondary : .tertiary)
+                            .opacity(isHovering || isShowingPicker ? 0.95 : (isRowHovering ? 0.75 : 0.42))
                             .frame(width: 13, alignment: .center)
                     }
 
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 7, weight: .semibold))
                         .foregroundStyle(.tertiary)
-                        .opacity(isHovering ? 0.9 : (isRowHovering ? 0.65 : 0.28))
+                        .opacity(isHovering || isShowingPicker ? 0.9 : (isRowHovering ? 0.65 : 0.28))
                 }
                 .padding(.horizontal, 5)
                 .frame(height: 20)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(isHovering ? Color.primary.opacity(0.09) : (isRowHovering ? Color.primary.opacity(0.04) : .clear))
+                        .fill(isHovering || isShowingPicker ? Color.primary.opacity(0.09) : (isRowHovering ? Color.primary.opacity(0.04) : .clear))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             }
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .onHover { isHovering = $0 }
         .help(helpText)
+        .popover(isPresented: $isShowingPicker, arrowEdge: .bottom) {
+            IconPickerPopoverView(
+                title: "\(calendar.title) Icon",
+                defaultOptionTitle: inheritMenuTitle,
+                defaultOptionSymbol: inheritedAccountSymbol ?? "circle.fill",
+                noneOptionTitle: "Dot Only",
+                noneOptionSymbol: "circle.fill",
+                selectedValue: overrideValue,
+                accentColor: swatchColor,
+                onSelect: { newValue in
+                    store.setCalendarIcon(newValue, forCalendarID: calendar.id)
+                    isShowingPicker = false
+                }
+            )
+        }
+    }
+}
+
+/// Visual SF Symbol grid popover so users can preview every icon before choosing it.
+struct IconPickerPopoverView: View {
+    let title: String
+    let defaultOptionTitle: String
+    let defaultOptionSymbol: String
+    let noneOptionTitle: String
+    let noneOptionSymbol: String
+    let selectedValue: String?
+    let accentColor: Color
+    let onSelect: (String?) -> Void
+
+    @State private var hoveredID: String?
+
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .padding(.horizontal, 2)
+
+            VStack(spacing: 2) {
+                quickOptionRow(
+                    id: "__default__",
+                    title: defaultOptionTitle,
+                    symbol: defaultOptionSymbol,
+                    isSelected: selectedValue == nil,
+                    action: { onSelect(nil) }
+                )
+
+                quickOptionRow(
+                    id: "__none__",
+                    title: noneOptionTitle,
+                    symbol: noneOptionSymbol,
+                    isSelected: selectedValue == "",
+                    action: { onSelect("") }
+                )
+            }
+
+            Divider()
+
+            LazyVGrid(columns: columns, spacing: 6) {
+                ForEach(AccountIconCatalog.choices) { choice in
+                    let isSelected = selectedValue == choice.symbolName
+                    let isHovered = hoveredID == choice.symbolName
+
+                    Button {
+                        onSelect(choice.symbolName)
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: choice.symbolName)
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(isSelected ? accentColor : .primary)
+                                .frame(height: 18)
+
+                            Text(choice.label)
+                                .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(isSelected ? .primary : .secondary)
+                                .lineLimit(1)
+                                .truncationMode(.tail)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 44)
+                        .padding(.horizontal, 2)
+                        .background(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(
+                                    isSelected
+                                        ? accentColor.opacity(0.18)
+                                        : (isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.035))
+                                )
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .strokeBorder(
+                                    isSelected ? accentColor.opacity(0.75) : Color.clear,
+                                    lineWidth: 1.25
+                                )
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .onHover { hovering in
+                        hoveredID = hovering ? choice.symbolName : (hoveredID == choice.symbolName ? nil : hoveredID)
+                    }
+                    .help(choice.label)
+                }
+            }
+        }
+        .padding(12)
+        .frame(width: 268)
+    }
+
+    private func quickOptionRow(
+        id: String,
+        title: String,
+        symbol: String,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        let isHovered = hoveredID == id
+        return Button(action: action) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol)
+                    .font(.system(size: symbol == "circle.fill" ? 8 : 11.5, weight: .medium))
+                    .foregroundStyle(isSelected ? accentColor : .secondary)
+                    .frame(width: 16, alignment: .center)
+
+                Text(title)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                Spacer(minLength: 4)
+
+                if isSelected {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(accentColor)
+                }
+            }
+            .padding(.horizontal, 8)
+            .frame(height: 24)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? accentColor.opacity(0.14)
+                            : (isHovered ? Color.primary.opacity(0.07) : Color.clear)
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            hoveredID = hovering ? id : (hoveredID == id ? nil : hoveredID)
+        }
     }
 }

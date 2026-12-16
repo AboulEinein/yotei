@@ -5,7 +5,9 @@ import YoteiCore
 struct MenuBarSettingsView: View {
     let store: YoteiStore
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var previewPrivacyMode = false
+    @State private var isShowingExcludedCalendarsPopover = false
 
     private static let lookaheadOptions: [(hours: Int, label: String)] = [
         (2, "2 hours"),
@@ -51,18 +53,10 @@ struct MenuBarSettingsView: View {
                     }
                 }
                 .disabled(store.setStore.preferences.menuBarDisplayMode == .dateOnly)
-
-                Picker("Events from", selection: menuBarSourceBinding) {
-                    Text("Same as Popover").tag(MenuBarCalendarSource.followActiveSet)
-                    Divider()
-                    ForEach(store.setStore.sets) { set in
-                        Text(set.name).tag(MenuBarCalendarSource.set(set.id))
-                    }
-                }
             } header: {
                 Text("Display")
             } footer: {
-                Text("Only events from this set appear in the menu bar.")
+                Text("Shows upcoming events from your active Calendar Set.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -77,6 +71,26 @@ struct MenuBarSettingsView: View {
 
                 Toggle("Skip all-day events", isOn: skipAllDayBinding)
                 Toggle("Skip declined events", isOn: skipDeclinedBinding)
+
+                HStack {
+                    Text("Excluded calendars")
+
+                    Spacer()
+
+                    Text(excludedCalendarsSummary)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+
+                    Button("Choose…") {
+                        isShowingExcludedCalendarsPopover.toggle()
+                    }
+                    .controlSize(.small)
+                    .popover(isPresented: $isShowingExcludedCalendarsPopover, arrowEdge: .bottom) {
+                        excludedCalendarsPopoverContent
+                    }
+                }
 
                 HStack(spacing: 10) {
                     Text("Max title length")
@@ -279,13 +293,98 @@ struct MenuBarSettingsView: View {
         )
     }
 
-    private var menuBarSourceBinding: Binding<MenuBarCalendarSource> {
-        Binding(
-            get: { store.setStore.preferences.menuBarSource },
-            set: { newValue in
-                store.setStore.updatePreferences { $0.menuBarSource = newValue }
+    private var excludedCalendarsSummary: String {
+        let excludedIDs = store.setStore.preferences.excludedFromMenuBarCalendarIDs
+        let excludedCalendars = store.calendars.filter { excludedIDs.contains($0.id) }
+        if excludedCalendars.isEmpty {
+            return "None"
+        }
+        if excludedCalendars.count == 1 {
+            return excludedCalendars[0].title
+        }
+        return "\(excludedCalendars.count) calendars"
+    }
+
+    private var groupedCalendarsForExclusion: [(accountID: String, accountTitle: String, calendars: [YoteiCalendar])] {
+        let grouped = Dictionary(grouping: store.calendars, by: \.accountID)
+        return grouped
+            .map { accountID, calendars in
+                let sorted = calendars.sorted {
+                    $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending
+                }
+                let title = sorted.first?.accountTitle ?? accountID
+                return (accountID: accountID, accountTitle: title, calendars: sorted)
             }
-        )
+            .sorted { lhs, rhs in
+                let cmp = lhs.accountTitle.localizedCaseInsensitiveCompare(rhs.accountTitle)
+                return cmp != .orderedSame ? cmp == .orderedAscending : lhs.accountID < rhs.accountID
+            }
+    }
+
+    private var excludedCalendarsPopoverContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Hide from Menu Bar")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if !store.setStore.preferences.excludedFromMenuBarCalendarIDs.isEmpty {
+                    Button("Clear All") {
+                        store.setStore.updatePreferences { $0.excludedFromMenuBarCalendarIDs.removeAll() }
+                    }
+                    .buttonStyle(.plain)
+                    .font(.footnote)
+                    .foregroundStyle(Color.accentColor)
+                }
+            }
+
+            Text("Checked calendars stay visible in the popover, but won’t appear as the upcoming event in the menu bar.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            Divider()
+
+            ScrollView(.vertical) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(groupedCalendarsForExclusion, id: \.accountID) { group in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(group.accountTitle)
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+
+                            ForEach(group.calendars) { calendar in
+                                Toggle(
+                                    isOn: Binding(
+                                        get: { store.isExcludedFromMenuBar(calendarID: calendar.id) },
+                                        set: { store.setExcludedFromMenuBar($0, forCalendarID: calendar.id) }
+                                    )
+                                ) {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(
+                                                calendar.color.swiftUIColor(
+                                                    for: store.setStore.preferences.calendarColorStyle,
+                                                    colorScheme: colorScheme
+                                                )
+                                            )
+                                            .frame(width: 8, height: 8)
+
+                                        Text(calendar.title)
+                                            .font(.callout)
+                                            .lineLimit(1)
+                                    }
+                                }
+                                .toggleStyle(.checkbox)
+                            }
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 240)
+        }
+        .padding(12)
+        .frame(width: 280)
     }
 
     private var hideWhenScreenSharingBinding: Binding<Bool> {

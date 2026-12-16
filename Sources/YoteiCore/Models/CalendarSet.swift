@@ -151,6 +151,8 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
     public var calendarColorStyle: CalendarColorStyle
     /// Popover glass transparency from `0.0` (opaque) to `1.0` (full native vibrancy). Defaults to `0.10` (10%).
     public var popoverTransparency: Double
+    /// Calendar IDs excluded from the menu bar upcoming-event ticker (while remaining visible inside the popover).
+    public var excludedFromMenuBarCalendarIDs: Set<String>
 
     public var clampedPopoverTransparency: Double {
         min(1.0, max(0.0, popoverTransparency))
@@ -173,7 +175,8 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         calendarNameDisplay: CalendarNameDisplayMode = .onHover,
         defaultCalendarApp: String = "com.apple.iCal",
         calendarColorStyle: CalendarColorStyle = .vibrant,
-        popoverTransparency: Double = 0.10
+        popoverTransparency: Double = 0.10,
+        excludedFromMenuBarCalendarIDs: Set<String> = []
     ) {
         self.menuBarDisplayMode = menuBarDisplayMode
         self.menuBarTickerStyle = menuBarTickerStyle
@@ -192,6 +195,7 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         self.defaultCalendarApp = defaultCalendarApp
         self.calendarColorStyle = calendarColorStyle
         self.popoverTransparency = min(1.0, max(0.0, popoverTransparency))
+        self.excludedFromMenuBarCalendarIDs = excludedFromMenuBarCalendarIDs
     }
 
     public init(from decoder: Decoder) throws {
@@ -202,8 +206,8 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
             ?? defaults.menuBarDisplayMode
         self.menuBarTickerStyle = (try? container.decodeIfPresent(MenuBarTickerStyle.self, forKey: .menuBarTickerStyle))
             ?? defaults.menuBarTickerStyle
-        self.menuBarSource = (try? container.decodeIfPresent(MenuBarCalendarSource.self, forKey: .menuBarSource))
-            ?? defaults.menuBarSource
+        // Always follow the active Calendar Set; per-calendar menu bar exclusions replace pinned sets.
+        self.menuBarSource = .followActiveSet
         self.hideEventWhenScreenSharing = (try? container.decodeIfPresent(Bool.self, forKey: .hideEventWhenScreenSharing))
             ?? defaults.hideEventWhenScreenSharing
         self.privacyCountdownOnly = (try? container.decodeIfPresent(Bool.self, forKey: .privacyCountdownOnly))
@@ -233,5 +237,7 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
         let decodedTransparency = (try? container.decodeIfPresent(Double.self, forKey: .popoverTransparency))
             ?? defaults.popoverTransparency
         self.popoverTransparency = min(1.0, max(0.0, decodedTransparency))
+        self.excludedFromMenuBarCalendarIDs = (try? container.decodeIfPresent(Set<String>.self, forKey: .excludedFromMenuBarCalendarIDs))
+            ?? defaults.excludedFromMenuBarCalendarIDs
     }
 }

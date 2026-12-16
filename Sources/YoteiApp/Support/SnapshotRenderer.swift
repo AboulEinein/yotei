@@ -147,15 +147,33 @@ enum SnapshotRenderer {
         )
 
         // 6. settings-sets-dark.png (640x440, .darkAqua, CalendarSetsSettingsView)
-        if let workSet {
-            store.setStore.selectSet(id: workSet.id)
-            store.setStore.updatePreferences { $0.menuBarSource = .set(workSet.id) }
+        if let workPersonalSet {
+            store.setStore.selectSet(id: workPersonalSet.id)
         }
+        store.setExcludedFromMenuBar(true, forCalendarID: MockCalendarIDs.family)
         await renderSnapshot(
             view: CalendarSetsSettingsView(store: store),
             size: NSSize(width: 640, height: 440),
             appearanceName: .darkAqua,
             to: outputDir.appendingPathComponent("settings-sets-dark.png")
+        )
+
+        // 6b. icon-picker-popover-dark.png (268pt wide visual SF Symbol grid)
+        await renderAutoFitSnapshot(
+            view: IconPickerPopoverView(
+                title: "Family Icon",
+                defaultOptionTitle: "Inherit Account (Home)",
+                defaultOptionSymbol: "house.fill",
+                noneOptionTitle: "Dot Only",
+                noneOptionSymbol: "circle.fill",
+                selectedValue: "heart.fill",
+                accentColor: .green,
+                onSelect: { _ in }
+            ),
+            width: 268,
+            fallbackHeight: 320,
+            appearanceName: .darkAqua,
+            to: outputDir.appendingPathComponent("icon-picker-popover-dark.png")
         )
 
         // 7. settings-menubar-dark.png (480pt wide, auto-fit height, .darkAqua)

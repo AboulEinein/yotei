@@ -85,19 +85,28 @@ public final class YoteiStore {
     }
 
     public var effectiveMenuBarSet: CalendarSet? {
-        switch setStore.preferences.menuBarSource {
-        case .followActiveSet:
-            return activeSet
-        case .set(let id):
-            return setStore.set(withID: id)
-        }
+        activeSet
     }
 
     public var isMenuBarDecoupled: Bool {
-        if case .set(let pinnedID) = setStore.preferences.menuBarSource {
-            return pinnedID != setStore.activeSetID
+        false
+    }
+
+    /// Returns `true` when events from `calendarID` are hidden from the menu bar upcoming ticker
+    /// (while remaining visible inside the popover).
+    public func isExcludedFromMenuBar(calendarID: String) -> Bool {
+        setStore.preferences.excludedFromMenuBarCalendarIDs.contains(calendarID)
+    }
+
+    /// Toggles whether a specific calendar is excluded from the menu bar upcoming-event ticker.
+    public func setExcludedFromMenuBar(_ excluded: Bool, forCalendarID calendarID: String) {
+        setStore.updatePreferences { prefs in
+            if excluded {
+                prefs.excludedFromMenuBarCalendarIDs.insert(calendarID)
+            } else {
+                prefs.excludedFromMenuBarCalendarIDs.remove(calendarID)
+            }
         }
-        return false
     }
 
     /// Single source of truth for whether the menu bar upcoming event is currently hidden for privacy.

@@ -270,17 +270,7 @@ public enum ScheduleEngine {
         let activePopoverSet = sets.first { $0.id == activeSetID }
             ?? sets.first { $0.isAllCalendars }
 
-        // Resolve menu bar source set with STRICT PRIVACY:
-        // When pinned to a specific set, NEVER fall back to other calendars if empty or missing.
-        let menuBarSet: CalendarSet?
-        switch preferences.menuBarSource {
-        case .followActiveSet:
-            menuBarSet = activePopoverSet
-        case .set(let pinnedID):
-            menuBarSet = sets.first { $0.id == pinnedID }
-        }
-
-        guard let effectiveSet = menuBarSet else {
+        guard let effectiveSet = activePopoverSet else {
             return .noUpcomingEvent
         }
 
@@ -292,6 +282,9 @@ public enum ScheduleEngine {
 
         for event in events {
             guard effectiveSet.includes(calendarID: event.calendarID) else {
+                continue
+            }
+            if preferences.excludedFromMenuBarCalendarIDs.contains(event.calendarID) {
                 continue
             }
             if preferences.skipAllDayInMenuBar && event.isAllDay {

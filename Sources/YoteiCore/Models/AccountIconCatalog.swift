@@ -20,7 +20,7 @@ public enum AccountIconCatalog {
         AccountIconOption(symbolName: "briefcase.fill", label: "Work"),
         AccountIconOption(symbolName: "building.2.fill", label: "Company"),
         AccountIconOption(symbolName: "laptopcomputer", label: "Tech"),
-        AccountIconOption(symbolName: "globe", label: "Shared / Web"),
+        AccountIconOption(symbolName: "globe", label: "Web"),
         AccountIconOption(symbolName: "envelope.fill", label: "Mail"),
         AccountIconOption(symbolName: "star.fill", label: "Star"),
         AccountIconOption(symbolName: "heart.fill", label: "Family"),
