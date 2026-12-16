@@ -146,17 +146,42 @@ enum SnapshotRenderer {
             to: outputDir.appendingPathComponent("settings-general-update-dark.png")
         )
 
-        // 6. settings-sets-dark.png (640x440, .darkAqua, CalendarSetsSettingsView)
+        // 6. settings-sets-dark.png & settings-sets-light.png (680x480, CalendarSetsSettingsView)
         if let workPersonalSet {
             store.setStore.selectSet(id: workPersonalSet.id)
+            // Showcase: Engineering & Work checked in both, Product Team excluded from Menu Bar, Birthdays excluded from Popover
+            var previewSet = workPersonalSet
+            previewSet.calendarIDs.remove(MockCalendarIDs.birthdays)
+            store.setStore.updateSet(previewSet)
+            store.setExcludedFromMenuBar(true, forCalendarID: MockCalendarIDs.productTeam, inSetID: workPersonalSet.id)
             store.setExcludedFromMenuBar(true, forCalendarID: MockCalendarIDs.family, inSetID: workPersonalSet.id)
         }
         await renderSnapshot(
             view: CalendarSetsSettingsView(store: store),
-            size: NSSize(width: 640, height: 440),
+            size: NSSize(width: 680, height: 480),
             appearanceName: .darkAqua,
             to: outputDir.appendingPathComponent("settings-sets-dark.png")
         )
+        await renderSnapshot(
+            view: CalendarSetsSettingsView(store: store),
+            size: NSSize(width: 680, height: 480),
+            appearanceName: .aqua,
+            to: outputDir.appendingPathComponent("settings-sets-light.png")
+        )
+
+        if let allCalendarsSet = store.setStore.sets.first(where: { $0.isAllCalendars }) {
+            store.setStore.selectSet(id: allCalendarsSet.id)
+            store.setExcludedFromMenuBar(true, forCalendarID: MockCalendarIDs.birthdays, inSetID: allCalendarsSet.id)
+            await renderSnapshot(
+                view: CalendarSetsSettingsView(store: store),
+                size: NSSize(width: 680, height: 480),
+                appearanceName: .darkAqua,
+                to: outputDir.appendingPathComponent("settings-sets-all-dark.png")
+            )
+            if let workPersonalSet {
+                store.setStore.selectSet(id: workPersonalSet.id)
+            }
+        }
 
         // 6b. icon-picker-popover-dark.png (268pt wide visual SF Symbol grid)
         await renderAutoFitSnapshot(

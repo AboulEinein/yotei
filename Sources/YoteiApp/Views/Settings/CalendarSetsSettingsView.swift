@@ -1,9 +1,19 @@
 import SwiftUI
 import YoteiCore
 
+private enum CalendarTableLayout {
+    static let outerHorizontalPadding: CGFloat = 16
+    static let cardInnerHorizontalPadding: CGFloat = 12
+    static let columnSpacing: CGFloat = 6
+    static let popoverColumnWidth: CGFloat = 62
+    static let menuBarColumnWidth: CGFloat = 72
+    static let iconColumnWidth: CGFloat = 54
+}
+
 struct CalendarSetsSettingsView: View {
     let store: YoteiStore
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedSetID: UUID?
     @State private var draftSetID: UUID?
     @State private var draftName: String = ""
@@ -48,7 +58,7 @@ struct CalendarSetsSettingsView: View {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 leftSidebar
-                    .frame(width: 190)
+                    .frame(width: 188)
 
                 Divider()
 
@@ -60,7 +70,7 @@ struct CalendarSetsSettingsView: View {
             Divider()
 
             HStack {
-                Text("⌘1–⌘9 switch sets. Drag to reorder. Hide noisy calendars from the menu bar with ▭.")
+                Text("⌘1–⌘9 switch sets. Drag to reorder. Menu Bar visibility is saved per set.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -69,7 +79,7 @@ struct CalendarSetsSettingsView: View {
             .frame(height: 26)
             .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 640, height: 440)
+        .frame(width: 680, height: 480)
         .onAppear {
             if selectedSetID == nil {
                 selectedSetID = store.setStore.activeSetID
@@ -225,6 +235,11 @@ struct CalendarSetsSettingsView: View {
 
                 Divider()
 
+                if !groupedCalendars.isEmpty {
+                    columnHeaderBar
+                    Divider()
+                }
+
                 calendarsChecklist(for: set)
             }
         } else {
@@ -237,9 +252,41 @@ struct CalendarSetsSettingsView: View {
         }
     }
 
+    private var columnHeaderBar: some View {
+        HStack(spacing: CalendarTableLayout.columnSpacing) {
+            Text("Calendar")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+            Text("Popover")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: CalendarTableLayout.popoverColumnWidth, alignment: .center)
+                .help("Include this calendar’s events in the popover for this set")
+
+            Text("Menu Bar")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: CalendarTableLayout.menuBarColumnWidth, alignment: .center)
+                .help("Show upcoming events from this calendar in the menu bar for this set")
+
+            Text("Icon")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(width: CalendarTableLayout.iconColumnWidth, alignment: .center)
+                .help("Optional icon shown beside events from this calendar")
+        }
+        .padding(.horizontal, CalendarTableLayout.outerHorizontalPadding + CalendarTableLayout.cardInnerHorizontalPadding)
+        .frame(height: 26)
+        .background(Color.primary.opacity(0.025))
+    }
+
     private func detailHeader(for set: CalendarSet) -> some View {
-        let includedCount = set.resolvedCalendarIDs(from: store.calendars).count
+        let includedIDs = set.resolvedCalendarIDs(from: store.calendars)
+        let includedCount = includedIDs.count
         let totalCount = store.calendars.count
+        let hiddenInMenuBarCount = includedIDs.intersection(set.menuBarExcludedCalendarIDs).count
 
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -278,15 +325,28 @@ struct CalendarSetsSettingsView: View {
 
                 Spacer(minLength: 8)
 
-                Text("\(includedCount) of \(totalCount) calendars")
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 5) {
+                    Text("\(includedCount) of \(totalCount) calendars")
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+
+                    if hiddenInMenuBarCount > 0 {
+                        Text("·")
+                            .font(.footnote)
+                            .foregroundStyle(.tertiary)
+
+                        Text("\(hiddenInMenuBarCount) hidden in menu bar")
+                            .font(.footnote)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
 
             if set.isAllCalendars {
                 HStack(alignment: .center, spacing: 10) {
-                    Text("Built-in set includes every calendar and can’t be edited. Create a custom set to pick specific calendars.")
+                    Text("Shows every calendar in the popover. Uncheck Menu Bar below to hide noisy calendars from upcoming alerts.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -326,48 +386,73 @@ struct CalendarSetsSettingsView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Form {
-                    ForEach(groupedCalendars) { group in
-                        Section {
-                            ForEach(group.calendars) { calendar in
-                                calendarCheckboxRow(calendar: calendar, in: set)
-                            }
-                        } header: {
-                            HStack(spacing: 6) {
-                                AccountIconPickerButton(
-                                    accountID: group.accountID,
-                                    accountTitle: group.accountTitle,
-                                    store: store
-                                )
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 14) {
+                        ForEach(groupedCalendars) { group in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(spacing: 6) {
+                                    AccountIconPickerButton(
+                                        accountID: group.accountID,
+                                        accountTitle: group.accountTitle,
+                                        store: store
+                                    )
 
-                                Text(group.accountTitle)
-                                    .font(.callout.weight(.semibold))
-                                    .foregroundStyle(.primary)
+                                    Text(group.accountTitle)
+                                        .font(.system(size: 12.5, weight: .semibold))
+                                        .foregroundStyle(.primary)
 
-                                Spacer()
+                                    Spacer()
 
-                                if !set.isAllCalendars {
-                                    HStack(spacing: 8) {
-                                        Button("All") {
-                                            setAccountSelection(group.calendars, include: true, in: set)
+                                    if !set.isAllCalendars {
+                                        HStack(spacing: 8) {
+                                            AccountQuickActionButton(title: "All") {
+                                                setAccountSelection(group.calendars, include: true, in: set)
+                                            }
+                                            .help("Include all \(group.accountTitle) calendars in “\(set.name)”")
+
+                                            AccountQuickActionButton(title: "None") {
+                                                setAccountSelection(group.calendars, include: false, in: set)
+                                            }
+                                            .help("Remove all \(group.accountTitle) calendars from “\(set.name)”")
                                         }
-                                        .buttonStyle(.plain)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-
-                                        Button("None") {
-                                            setAccountSelection(group.calendars, include: false, in: set)
-                                        }
-                                        .buttonStyle(.plain)
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
                                     }
                                 }
+                                .padding(.horizontal, 4)
+
+                                VStack(spacing: 0) {
+                                    ForEach(Array(group.calendars.enumerated()), id: \.element.id) { index, calendar in
+                                        calendarCheckboxRow(calendar: calendar, in: set)
+
+                                        if index < group.calendars.count - 1 {
+                                            Divider()
+                                                .padding(.leading, 30)
+                                        }
+                                    }
+                                }
+                                .background(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .fill(
+                                            colorScheme == .dark
+                                                ? Color.white.opacity(0.042)
+                                                : Color(nsColor: .controlBackgroundColor)
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                        .strokeBorder(
+                                            colorScheme == .dark
+                                                ? Color.white.opacity(0.09)
+                                                : Color(nsColor: .separatorColor).opacity(0.45),
+                                            lineWidth: 0.75
+                                        )
+                                )
+                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                             }
                         }
                     }
+                    .padding(.horizontal, CalendarTableLayout.outerHorizontalPadding)
+                    .padding(.vertical, 12)
                 }
-                .formStyle(.grouped)
             }
         }
     }
@@ -474,6 +559,21 @@ struct CalendarSetsSettingsView: View {
     }
 }
 
+private struct AccountQuickActionButton: View {
+    let title: String
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(title, action: action)
+            .buttonStyle(.plain)
+            .font(.footnote)
+            .foregroundStyle(isHovering ? .primary : .secondary)
+            .onHover { isHovering = $0 }
+    }
+}
+
 private struct AccountIconPickerButton: View {
     let accountID: String
     let accountTitle: String
@@ -549,7 +649,6 @@ private struct CalendarCheckboxRowView: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @State private var isHoveringRow = false
-    @State private var isHoveringMenuBarToggle = false
 
     private var isExcludedFromMenuBar: Bool {
         store.isExcludedFromMenuBar(calendarID: calendar.id, in: set)
@@ -562,11 +661,11 @@ private struct CalendarCheckboxRowView: View {
     private var isIncludedBinding: Binding<Bool> {
         Binding(
             get: {
-                set.includes(calendarID: calendar.id)
+                self.set.includes(calendarID: calendar.id)
             },
             set: { shouldInclude in
-                guard !set.isAllCalendars else { return }
-                var updated = set
+                guard !self.set.isAllCalendars else { return }
+                var updated = self.set
                 if shouldInclude {
                     updated.calendarIDs.insert(calendar.id)
                 } else {
@@ -577,83 +676,95 @@ private struct CalendarCheckboxRowView: View {
         )
     }
 
+    private var isShownInMenuBarBinding: Binding<Bool> {
+        Binding(
+            get: {
+                isIncludedInSet && !isExcludedFromMenuBar
+            },
+            set: { shouldShow in
+                guard isIncludedInSet else { return }
+                store.setExcludedFromMenuBar(!shouldShow, forCalendarID: calendar.id, inSetID: self.set.id)
+            }
+        )
+    }
+
     var body: some View {
-        HStack(spacing: 6) {
-            Toggle(isOn: isIncludedBinding) {
-                HStack(spacing: 8) {
-                    Circle()
-                        .fill(
-                            calendar.color.swiftUIColor(
-                                for: store.setStore.preferences.calendarColorStyle,
-                                colorScheme: colorScheme
-                            )
+        HStack(spacing: CalendarTableLayout.columnSpacing) {
+            HStack(spacing: 8) {
+                Circle()
+                    .fill(
+                        calendar.color.swiftUIColor(
+                            for: store.setStore.preferences.calendarColorStyle,
+                            colorScheme: colorScheme
                         )
-                        .frame(width: 10, height: 10)
+                    )
+                    .opacity(isIncludedInSet ? 1.0 : 0.45)
+                    .frame(width: 10, height: 10)
 
-                    Text(calendar.title)
-                        .font(.body)
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                Text(calendar.title)
+                    .font(.body)
+                    .foregroundStyle(isIncludedInSet ? .primary : .secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
 
-                    if calendar.isSubscribed {
-                        Text("Subscribed")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-            .toggleStyle(.checkbox)
-            .disabled(set.isAllCalendars)
-
-            Spacer(minLength: 6)
-
-            if isIncludedInSet {
-                Button {
-                    store.setExcludedFromMenuBar(!isExcludedFromMenuBar, forCalendarID: calendar.id, inSetID: set.id)
-                } label: {
-                    if isExcludedFromMenuBar {
-                        HStack(spacing: 4) {
-                            Image(systemName: "menubar.rectangle")
-                                .font(.system(size: 10, weight: .medium))
-                            Text("Hidden in bar")
-                                .font(.system(size: 10.5, weight: .medium))
-                        }
-                        .foregroundStyle(Color(nsColor: .systemOrange))
-                        .padding(.horizontal, 6)
-                        .frame(height: 20)
+                if calendar.isSubscribed {
+                    Text("Subscribed")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
                         .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color(nsColor: .systemOrange).opacity(isHoveringMenuBarToggle ? 0.22 : 0.13))
+                            Capsule(style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    } else {
-                        Image(systemName: "menubar.rectangle")
-                            .font(.system(size: 10.5, weight: .regular))
-                            .foregroundStyle(isHoveringMenuBarToggle ? .primary : .secondary)
-                            .opacity(isHoveringMenuBarToggle ? 0.95 : (isHoveringRow ? 0.72 : 0.25))
-                            .frame(width: 22, height: 20)
-                            .background(
-                                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                    .fill(isHoveringMenuBarToggle ? Color.primary.opacity(0.09) : Color.clear)
-                            )
-                            .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
-                    }
                 }
-                .buttonStyle(.plain)
-                .onHover { isHoveringMenuBarToggle = $0 }
-                .help(
-                    isExcludedFromMenuBar
-                        ? "Excluded from menu bar upcoming events in “\(set.name)” (still shown in popover) — click to include"
-                        : "Shown in menu bar upcoming events for “\(set.name)” — click to exclude"
-                )
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Toggle("", isOn: isIncludedBinding)
+                .labelsHidden()
+                .toggleStyle(.checkbox)
+                .disabled(set.isAllCalendars)
+                .frame(width: CalendarTableLayout.popoverColumnWidth, alignment: .center)
+                .help(
+                    set.isAllCalendars
+                        ? "All Calendars always includes every calendar in the popover"
+                        : (isIncludedInSet
+                            ? "Shown in the popover for “\(set.name)” — uncheck to hide"
+                            : "Hidden from the popover in “\(set.name)” — check to include")
+                )
+
+            Group {
+                if isIncludedInSet {
+                    Toggle("", isOn: isShownInMenuBarBinding)
+                        .labelsHidden()
+                        .toggleStyle(.checkbox)
+                } else {
+                    Text("—")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.quaternary)
+                }
+            }
+            .frame(width: CalendarTableLayout.menuBarColumnWidth, alignment: .center)
+            .help(
+                !isIncludedInSet
+                    ? "Enable Popover first to show this calendar in the menu bar"
+                    : (isExcludedFromMenuBar
+                        ? "Hidden from menu bar upcoming events in “\(set.name)” (still shown in popover)"
+                        : "Shown in menu bar upcoming events for “\(set.name)” — uncheck to exclude")
+            )
 
             CalendarIconPickerButton(
                 calendar: calendar,
                 store: store,
                 isRowHovering: isHoveringRow
             )
+            .frame(width: CalendarTableLayout.iconColumnWidth, alignment: .center)
         }
+        .padding(.horizontal, CalendarTableLayout.cardInnerHorizontalPadding)
+        .frame(minHeight: 34)
+        .background(isHoveringRow ? Color.primary.opacity(0.035) : Color.clear)
+        .contentShape(Rectangle())
         .onHover { isHoveringRow = $0 }
     }
 }
@@ -720,37 +831,37 @@ private struct CalendarIconPickerButton: View {
                         .foregroundStyle(.tertiary)
                 }
                 .padding(.horizontal, 6)
-                .frame(height: 20)
+                .frame(height: 22)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(swatchColor.opacity(isHovering || isShowingPicker ? 0.22 : 0.13))
+                        .fill(swatchColor.opacity(isHovering || isShowingPicker ? 0.24 : 0.15))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             } else {
-                HStack(spacing: 2.5) {
+                HStack(spacing: 3) {
                     if overrideValue == "" {
                         Image(systemName: "circle.fill")
                             .font(.system(size: 6.5, weight: .regular))
-                            .foregroundStyle(isHovering || isShowingPicker ? .secondary : .tertiary)
+                            .foregroundStyle(isHovering || isShowingPicker ? .primary : .secondary)
                             .frame(width: 13, alignment: .center)
                     } else {
                         Image(systemName: inheritedAccountSymbol ?? "circle.fill")
-                            .font(.system(size: 10, weight: .regular))
-                            .foregroundStyle(isHovering || isShowingPicker ? .secondary : .tertiary)
-                            .opacity(isHovering || isShowingPicker ? 0.95 : (isRowHovering ? 0.75 : 0.42))
+                            .font(.system(size: 10.5, weight: .regular))
+                            .foregroundStyle(isHovering || isShowingPicker ? .primary : .secondary)
+                            .opacity(isHovering || isShowingPicker ? 0.95 : (isRowHovering ? 0.85 : 0.65))
                             .frame(width: 13, alignment: .center)
                     }
 
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 7, weight: .semibold))
                         .foregroundStyle(.tertiary)
-                        .opacity(isHovering || isShowingPicker ? 0.9 : (isRowHovering ? 0.65 : 0.28))
+                        .opacity(isHovering || isShowingPicker ? 0.95 : (isRowHovering ? 0.78 : 0.55))
                 }
-                .padding(.horizontal, 5)
-                .frame(height: 20)
+                .padding(.horizontal, 6)
+                .frame(height: 22)
                 .background(
                     RoundedRectangle(cornerRadius: 5, style: .continuous)
-                        .fill(isHovering || isShowingPicker ? Color.primary.opacity(0.09) : (isRowHovering ? Color.primary.opacity(0.04) : .clear))
+                        .fill(isHovering || isShowingPicker ? Color.primary.opacity(0.12) : Color.primary.opacity(0.055))
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             }

@@ -34,7 +34,7 @@ enum SettingsTab: Int, CaseIterable {
         case .general:
             return NSSize(width: 480, height: 536)
         case .calendarSets:
-            return NSSize(width: 640, height: 440)
+            return NSSize(width: 680, height: 480)
         case .menuBar:
             return NSSize(width: 480, height: 681)
         }
