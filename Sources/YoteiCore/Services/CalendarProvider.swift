@@ -25,6 +25,14 @@ public protocol CalendarProvider: Sendable {
     /// Fetches all event occurrences overlapping `[startDate, endDate]`.
     func fetchEvents(from startDate: Date, to endDate: Date) async -> [CalendarEvent]
 
+    /// Resets any cached provider state before fetching fresh accounts, calendars, and events.
+    /// When `pullRemoteSources` is `true`, also nudges the OS to sync remote CalDAV/Google/Exchange/iCloud sources.
+    func prepareForRefresh(pullRemoteSources: Bool) async
+
     /// Stream that emits whenever the underlying calendar store changes.
     var changesStream: AsyncStream<Void> { get }
+}
+
+public extension CalendarProvider {
+    func prepareForRefresh(pullRemoteSources: Bool) async {}
 }

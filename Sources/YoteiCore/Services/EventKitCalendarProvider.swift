@@ -17,6 +17,15 @@ private actor EventKitStoreActor {
         }
     }
 
+    func prepareForRefresh(pullRemoteSources: Bool) {
+        // Always flush EKEventStore's in-memory object cache so external deletions/edits
+        // never linger as stale occurrences on subsequent events(matching:) queries.
+        store.reset()
+        if pullRemoteSources {
+            store.refreshSourcesIfNecessary()
+        }
+    }
+
     func fetchAccounts() -> [CalendarAccount] {
         store.sources
             .map { source in
@@ -100,6 +109,9 @@ private actor EventKitStoreActor {
     }
 
     private static func mapEvent(_ ekEvent: EKEvent) -> CalendarEvent? {
+        guard ekEvent.status != .canceled else {
+            return nil
+        }
         guard let startDate = ekEvent.startDate, let endDate = ekEvent.endDate else {
             return nil
         }
@@ -211,6 +223,11 @@ public final class EventKitCalendarProvider: CalendarProvider, Sendable {
 
     public func requestAccess() async -> Bool {
         await storeActor.requestFullAccess()
+    }
+
+    public func prepareForRefresh(pullRemoteSources: Bool) async {
+        guard authorizationStatus == .authorized else { return }
+        await storeActor.prepareForRefresh(pullRemoteSources: pullRemoteSources)
     }
 
     public func fetchAccounts() async -> [CalendarAccount] {

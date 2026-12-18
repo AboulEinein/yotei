@@ -110,6 +110,56 @@ private final class ControllableCalendarProvider: CalendarProvider, Sendable {
 
 // MARK: - Regression Test Suite
 
+private actor MutableCalendarState {
+    var events: [CalendarEvent]
+    var prepareCalls: [Bool] = []
+
+    init(events: [CalendarEvent]) {
+        self.events = events
+    }
+
+    func setEvents(_ newEvents: [CalendarEvent]) {
+        events = newEvents
+    }
+
+    func recordPrepare(pullRemoteSources: Bool) {
+        prepareCalls.append(pullRemoteSources)
+    }
+
+    func currentEvents() -> [CalendarEvent] {
+        events
+    }
+
+    func recordedPrepareCalls() -> [Bool] {
+        prepareCalls
+    }
+}
+
+private final class MutableCalendarProvider: CalendarProvider, Sendable {
+    let state: MutableCalendarState
+
+    init(events: [CalendarEvent]) {
+        self.state = MutableCalendarState(events: events)
+    }
+
+    var authorizationStatus: CalendarAuthorizationStatus { .authorized }
+    func requestAccess() async -> Bool { true }
+    func fetchAccounts() async -> [CalendarAccount] { [] }
+    func fetchCalendars() async -> [YoteiCalendar] { [] }
+
+    func prepareForRefresh(pullRemoteSources: Bool) async {
+        await state.recordPrepare(pullRemoteSources: pullRemoteSources)
+    }
+
+    func fetchEvents(from startDate: Date, to endDate: Date) async -> [CalendarEvent] {
+        await state.currentEvents()
+    }
+
+    var changesStream: AsyncStream<Void> {
+        AsyncStream { $0.finish() }
+    }
+}
+
 @Suite("Hardening & QA Regression Tests")
 struct HardeningRegressionTests {
     private static func makeCalendar(identifier: String = "UTC") -> Calendar {
@@ -711,5 +761,62 @@ struct HardeningRegressionTests {
         let jan2 = Self.makeDate(2027, 1, 2, hour: 0, minute: 5, calendar: cal)
         store.handleClockOrDayUpdate(currentDate: jan2, forceRefresh: false)
         #expect(store.selectedDate == jan15)
+    }
+
+    @Test("Popover open and periodic ticks reset EventKit cache, throttle remote sync, and drop deleted events")
+    @MainActor
+    func popoverOpenAndPeriodicRefreshDropDeletedEvents() async {
+        let cal = Self.makeCalendar()
+        let start = Self.makeDate(2026, 12, 18, hour: 10, minute: 0, calendar: cal)
+        let pickupEvent = Self.makeEvent(
+            id: "aramex-pickup",
+            title: "prepareNext return for Aramex pickup",
+            start: Self.makeDate(2026, 12, 18, hour: 14, minute: 0, calendar: cal),
+            end: Self.makeDate(2026, 12, 18, hour: 15, minute: 0, calendar: cal)
+        )
+        let provider = MutableCalendarProvider(events: [pickupEvent])
+        let store = YoteiStore(
+            calendarProvider: provider,
+            setStore: CalendarSetStore(storageURL: nil),
+            screenSharingMonitor: ScreenSharingMonitor(detector: { false }),
+            calendar: cal,
+            initialDate: start
+        )
+
+        await store.refresh()
+        #expect(store.events.map(\.id) == ["aramex-pickup"])
+
+        // Delete the event externally without firing .EKEventStoreChanged.
+        await provider.state.setEvents([])
+
+        // Opening the popover immediately resets cache, pulls remote sources, and drops the deleted event.
+        store.handlePopoverOpened(currentDate: start.addingTimeInterval(5))
+        await store.waitForScheduledRefresh()
+        #expect(store.events.isEmpty)
+
+        // Rapid second popover open 10s later still resets local cache, but throttles remote source pull.
+        store.handlePopoverOpened(currentDate: start.addingTimeInterval(15))
+        await store.waitForScheduledRefresh()
+
+        // Popover open 40s after the first remote sync pulls remote sources again.
+        store.handlePopoverOpened(currentDate: start.addingTimeInterval(45))
+        await store.waitForScheduledRefresh()
+
+        let prepareCallsAfterPopover = await provider.state.recordedPrepareCalls()
+        #expect(prepareCallsAfterPopover == [false, true, false, true])
+
+        // Re-add an event, then delete it and verify periodic clock tick (3 min later) drops it automatically.
+        await provider.state.setEvents([pickupEvent])
+        await store.refresh()
+        #expect(store.events.count == 1)
+
+        await provider.state.setEvents([])
+        store.handleClockOrDayUpdate(currentDate: start.addingTimeInterval(45 + 60), forceRefresh: false)
+        await store.waitForScheduledRefresh()
+        #expect(store.events.count == 1) // < 3 min: not due yet
+
+        store.handleClockOrDayUpdate(currentDate: start.addingTimeInterval(45 + 185), forceRefresh: false)
+        await store.waitForScheduledRefresh()
+        #expect(store.events.isEmpty) // >= 3 min: periodic refresh pulled and dropped it
     }
 }

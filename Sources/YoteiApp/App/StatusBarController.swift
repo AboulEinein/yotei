@@ -224,7 +224,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         guard let button = statusItem.button else { return }
         let targetHeight = PopoverLayout.height(forScreen: button.window?.screen ?? NSScreen.main)
         popover.contentSize = NSSize(width: PopoverLayout.width, height: targetHeight)
-        store.syncTodayIfNeeded()
+        store.handlePopoverOpened()
         store.selectedEvent = nil
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -382,7 +382,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
     @objc private func refreshCalendarsFromMenu(_ sender: NSMenuItem) {
         Task {
-            await store.refresh()
+            await store.refresh(pullRemoteSources: true)
         }
     }
 
@@ -527,7 +527,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
         case .refresh:
             Task {
-                await store.refresh()
+                await store.refresh(pullRemoteSources: true)
             }
             return true
 

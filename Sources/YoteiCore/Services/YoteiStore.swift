@@ -38,11 +38,15 @@ public final class YoteiStore {
     public private(set) var now: Date
 
     private static let maxMergedWindowGapSeconds: TimeInterval = 60 * 86_400
+    private static let remoteSourceSyncThrottleSeconds: TimeInterval = 30
+    private static let periodicRefreshIntervalSeconds: TimeInterval = 180
 
     private let clockTickSeconds: TimeInterval
     private let changeDebounceNanoseconds: UInt64
     private let usesLiveClock: Bool
     private var lastKnownToday: Date
+    private var lastRefreshDate: Date?
+    private var lastRemoteSourceSyncDate: Date?
     private var clockTask: Task<Void, Never>?
     private var changesTask: Task<Void, Never>?
     private var debounceRefreshTask: Task<Void, Never>?
@@ -275,7 +279,7 @@ public final class YoteiStore {
                         try? await Task.sleep(nanoseconds: debounceNanos)
                     }
                     guard !Task.isCancelled, let self else { return }
-                    await self.refresh()
+                    await self.refresh(pullRemoteSources: false)
                 }
             }
         }
@@ -309,7 +313,7 @@ public final class YoteiStore {
 
         lifecycleTasks = [dayChangedTask, clockChangedTask, wakeTask]
 
-        scheduleRefresh()
+        scheduleRefresh(pullRemoteSources: true)
     }
 
     /// Stops all background observation and timer tasks.
@@ -341,7 +345,7 @@ public final class YoteiStore {
         return granted
     }
 
-    public func refresh() async {
+    public func refresh(pullRemoteSources: Bool = false) async {
         refreshGeneration &+= 1
         let generation = refreshGeneration
 
@@ -364,6 +368,12 @@ public final class YoteiStore {
                 isLoading = false
             }
         }
+
+        let refreshReferenceDate = usesLiveClock ? Date() : now
+        if pullRemoteSources {
+            lastRemoteSourceSyncDate = refreshReferenceDate
+        }
+        await calendarProvider.prepareForRefresh(pullRemoteSources: pullRemoteSources)
 
         let (monthWindow, liveWindow, mergedWindow) = computeFetchWindows()
 
@@ -409,6 +419,7 @@ public final class YoteiStore {
         events = newEvents
         fetchedMonthWindow = committedMonthWindow
         fetchedLiveWindow = committedLiveWindow
+        lastRefreshDate = refreshReferenceDate
 
         if calendarProvider is MockCalendarProvider {
             setStore.seedMockDefaultsIfNeeded(calendars: newCalendars)
@@ -481,8 +492,35 @@ public final class YoteiStore {
         selectDate(now)
     }
 
+    /// Re-syncs `now` and refreshes events when opening the popover so external deletions/edits
+    /// always clear promptly even if macOS coalesced an `.EKEventStoreChanged` notification.
+    /// Remote account syncing (`refreshSourcesIfNecessary`) is throttled to avoid redundant traffic.
+    public func handlePopoverOpened(currentDate: Date? = nil) {
+        let reference = currentDate ?? (usesLiveClock ? Date() : now)
+        if usesLiveClock || currentDate != nil {
+            now = reference
+            let newToday = calendar.startOfDay(for: reference)
+            if newToday != lastKnownToday {
+                if selectedDate == lastKnownToday {
+                    selectedDate = newToday
+                    scrollHighlightedDate = nil
+                    displayedMonth = Self.startOfMonth(for: newToday, calendar: calendar)
+                }
+                lastKnownToday = newToday
+            }
+        }
+
+        let shouldPullRemote: Bool
+        if let lastSync = lastRemoteSourceSyncDate {
+            shouldPullRemote = reference.timeIntervalSince(lastSync) >= Self.remoteSourceSyncThrottleSeconds
+        } else {
+            shouldPullRemote = true
+        }
+        scheduleRefresh(pullRemoteSources: shouldPullRemote)
+    }
+
     /// Re-syncs `now` and advances `selectedDate` / `displayedMonth` when a day rollover occurs
-    /// while the user was viewing "today". Safe to call when reopening the popover.
+    /// while the user was viewing "today".
     public func syncTodayIfNeeded() {
         guard usesLiveClock else { return }
         handleClockOrDayUpdate(currentDate: Date(), forceRefresh: false)
@@ -500,12 +538,26 @@ public final class YoteiStore {
                 displayedMonth = Self.startOfMonth(for: newToday, calendar: calendar)
             }
             lastKnownToday = newToday
-            scheduleRefresh()
+            scheduleRefresh(pullRemoteSources: true)
             return
         }
 
-        if forceRefresh || isLiveWindowStale(for: currentDate) {
-            scheduleRefresh()
+        if forceRefresh {
+            scheduleRefresh(pullRemoteSources: true)
+            return
+        }
+
+        let isPeriodicRefreshDue: Bool
+        if let lastRefreshDate {
+            isPeriodicRefreshDue = currentDate.timeIntervalSince(lastRefreshDate) >= Self.periodicRefreshIntervalSeconds
+        } else {
+            isPeriodicRefreshDue = false
+        }
+
+        if isPeriodicRefreshDue {
+            scheduleRefresh(pullRemoteSources: true)
+        } else if isLiveWindowStale(for: currentDate) {
+            scheduleRefresh(pullRemoteSources: false)
         }
     }
 
@@ -522,11 +574,11 @@ public final class YoteiStore {
 
     // MARK: - Helpers
 
-    private func scheduleRefresh() {
+    private func scheduleRefresh(pullRemoteSources: Bool = false) {
         pendingRefreshTask?.cancel()
         pendingRefreshTask = Task { [weak self] in
             guard !Task.isCancelled, let self else { return }
-            await self.refresh()
+            await self.refresh(pullRemoteSources: pullRemoteSources)
         }
     }
 
@@ -564,7 +616,7 @@ public final class YoteiStore {
         let requiredEnd = calendar.date(byAdding: .day, value: 42, to: monthStart) ?? monthStart
 
         if !isRangeCovered(start: requiredStart, end: requiredEnd) || isLiveWindowStale(for: now) {
-            scheduleRefresh()
+            scheduleRefresh(pullRemoteSources: false)
         }
     }
 
@@ -582,7 +634,7 @@ public final class YoteiStore {
         }
 
         if !isRangeCovered(start: requiredStart, end: requiredEnd) || isLiveWindowStale(for: now) {
-            scheduleRefresh()
+            scheduleRefresh(pullRemoteSources: false)
         }
     }
 

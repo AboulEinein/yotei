@@ -100,7 +100,7 @@ final class UpdateController {
             self.delegateProxy = proxy
 
             let controller = SPUStandardUpdaterController(
-                startingUpdater: true,
+                startingUpdater: false,
                 updaterDelegate: proxy,
                 userDriverDelegate: proxy
             )
@@ -110,6 +110,7 @@ final class UpdateController {
             self.automaticallyDownloadsStorage = controller.updater.automaticallyDownloadsUpdates
 
             proxy.owner = self
+            controller.startUpdater()
 
             self.canCheckObservation = controller.updater.observe(
                 \.canCheckForUpdates,
