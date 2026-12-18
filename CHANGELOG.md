@@ -5,6 +5,13 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2026-12-18
+
+### Fixed
+
+- **Deleted Events Staying Visible** — Always flush `EKEventStore`'s in-process cache (`store.reset()`) before fetching events, trigger `refreshSourcesIfNecessary()` on manual refresh (`⌘R`), wake, throttled popover open, and 3-minute periodic background ticks, and filter out `.canceled` EventKit events so externally deleted or canceled events disappear promptly.
+- **Sparkle Startup Delegate Wiring** — Attach `UpdateController` as the Sparkle delegate owner before starting `SPUStandardUpdaterController` and shorten the default scheduled background check interval to 4 hours (`14400`s).
+
 ## [0.1.4] - 2026-12-16
 
 ### Added
