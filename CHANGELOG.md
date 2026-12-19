@@ -5,6 +5,16 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.6] - 2026-12-19
+
+### Changed
+
+- **Unified Visual Redesign (Ink, Paper & Vermilion)** — Introduced a cohesive design system (`YoteiDesign.swift`) across Dark Mode (deep ink) and Light Mode (near-white paper) with a single vermilion accent reserved for today.
+- **Popover & Live Meeting Card** — Redesigned the month header, capsule week band, vermilion today cell, and title-first event rows with calendar-tinted icon tiles. Active meetings now render as a tinted card showing remaining time, a live progress bar, and a green **Join** capsule.
+- **Redesigned Event Detail** — Replaced form-style rows with a vertical calendar color bar, hairline-separated icon rows, attendee initials avatars with response checkmarks, and full-width **Open in Calendar** / **Join** action buttons.
+- **Polished Settings & Menu Bar Ticker** — Added a dedicated **Popover** section with segmented controls and color preview dots in **Settings → General**, a miniature Mount Yotei desktop scene for the live preview in **Settings → Menu Bar**, overlapping color-dot stacks and small-caps headers in **Settings → Calendar Sets**, a stroke-free rounded imminent pill, and a knockout-ring update dot.
+- **Interactive Website Redesign** — Rebuilt the GitHub Pages site (`docs/index.html`) with an editorial hero, a live macOS desktop simulator synced to the redesigned app, interactive feature specimens, and refreshed documentation in `README.md`.
+
 ## [0.1.5] - 2026-12-18
 
 ### Fixed
