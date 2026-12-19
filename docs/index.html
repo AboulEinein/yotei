@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Yotei (予定) · Lightweight native macOS menu bar calendar</title>
+<title>Yotei · Lightweight native macOS menu bar calendar</title>
 <meta name="description" content="A free, open-source, privacy-first native macOS menu bar calendar built in Swift 6 with Calendar Sets, six compact menu bar styles, and screen-sharing privacy." />
 <meta name="theme-color" content="#0a0a0c" />
 <link rel="icon" type="image/png" href="screenshots/app-icon.png" />
@@ -11,13 +11,13 @@
 <!-- Open Graph / social preview -->
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://abouleinein.github.io/yotei/" />
-<meta property="og:title" content="Yotei (予定) · Native macOS menu bar calendar" />
+<meta property="og:title" content="Yotei · Native macOS menu bar calendar" />
 <meta property="og:description" content="Free, open-source Swift 6 macOS menu bar calendar with Calendar Sets, a two-line stacked ticker, and strict screen-sharing privacy." />
 <meta property="og:image" content="https://abouleinein.github.io/yotei/social-preview.png" />
 <meta property="og:image:width" content="1280" />
 <meta property="og:image:height" content="640" />
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Yotei (予定) · Native macOS menu bar calendar" />
+<meta name="twitter:title" content="Yotei · Native macOS menu bar calendar" />
 <meta name="twitter:description" content="Free, open-source Swift 6 macOS menu bar calendar with Calendar Sets, a two-line stacked ticker, and strict screen-sharing privacy." />
 <meta name="twitter:image" content="https://abouleinein.github.io/yotei/social-preview.png" />
 
@@ -66,20 +66,6 @@ h1, h2, h3, p { margin: 0; }
 .wide { width: var(--wide); margin-inline: auto; }
 :focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; border-radius: 4px; }
 
-.hanko {
-  display: inline-grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: 6px;
-  background: var(--shu);
-  color: #fff;
-  font: 600 11px/1 var(--mincho);
-  writing-mode: vertical-rl;
-  letter-spacing: 0.06em;
-}
-
 /* ============================================================
    Navigation
    ============================================================ */
@@ -95,7 +81,6 @@ h1, h2, h3, p { margin: 0; }
 .nav-in { height: 56px; display: flex; align-items: center; gap: 28px; }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none; }
 .brand img { width: 26px; height: 26px; }
-.brand i { font: 400 13px var(--mincho); color: var(--fg-3); }
 .nav-links { margin-left: auto; display: flex; gap: 26px; }
 .nav-links a { font-size: 14px; color: var(--fg-2); text-decoration: none; transition: color 0.15s; }
 .nav-links a:hover { color: var(--fg); }
@@ -1157,7 +1142,7 @@ footer { border-top: 1px solid var(--line); padding: 34px 0 44px; font-size: 13.
   <div class="wide nav-in">
     <a class="brand" href="#top" aria-label="Yotei home">
       <img src="screenshots/app-icon.png" alt="" width="26" height="26" />
-      <span>Yotei</span><i lang="ja">予定</i>
+      <span>Yotei</span>
     </a>
     <nav class="nav-links" aria-label="Sections">
       <a href="#demo">Live demo</a>
@@ -1540,7 +1525,7 @@ footer { border-top: 1px solid var(--line); padding: 34px 0 44px; font-size: 13.
 
 <footer>
   <div class="wrap foot">
-    <div class="foot-brand"><span class="hanko" lang="ja" aria-hidden="true">予定</span><span>Yotei · MIT License · Built natively in Swift 6 for macOS</span></div>
+    <div class="foot-brand"><span>Yotei · MIT License · Built natively in Swift 6 for macOS</span></div>
     <div class="foot-links">
       <a href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/AboulEinein/yotei/releases" target="_blank" rel="noopener">Releases</a>
