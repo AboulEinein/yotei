@@ -11,140 +11,190 @@ struct EventDetailView: View {
     var openInCalendarLabel: String = "Open in Calendar"
 
     @Environment(\.colorScheme) private var colorScheme
-    @State private var isHoveringBack = false
     @State private var isHoveringOpenCalendar = false
+    @State private var isHoveringJoin = false
+    @State private var isHoveringLink = false
 
     private var markerColor: Color {
         event.calendarColor.swiftUIColor(for: colorStyle, colorScheme: colorScheme)
+    }
+
+    /// Location line, minus boilerplate such as "Zoom" that the meeting row already states.
+    private var detailLocation: String? {
+        if let filtered = YoteiDateFormatting.eventLocation(for: event) {
+            return filtered
+        }
+        guard event.meetingLink == nil,
+              let raw = event.location?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !raw.isEmpty else {
+            return nil
+        }
+        return raw
+    }
+
+    private var acceptedCount: Int {
+        event.attendees.filter { $0.status == .accepted }.count
     }
 
     var body: some View {
         VStack(spacing: 0) {
             headerBar
 
-            Divider()
-
             ScrollView(.vertical) {
-                VStack(alignment: .leading, spacing: 11) {
-                    titleSection
-                    timeSection
+                VStack(alignment: .leading, spacing: 0) {
+                    heroSection
+                        .padding(.bottom, 14)
 
-                    if let location = event.location, !location.isEmpty {
-                        detailRow(icon: "mappin.and.ellipse", title: "Location") {
+                    if let location = detailLocation {
+                        detailRow(icon: "mappin.and.ellipse") {
                             Text(location)
-                                .font(.system(size: 12))
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .textSelection(.enabled)
                         }
                     }
 
                     if let meetingLink = event.meetingLink {
-                        detailRow(icon: "video.fill", title: meetingLink.displayLabel) {
-                            Button {
-                                onJoin(meetingLink)
-                            } label: {
-                                Text(meetingLink.url.absoluteString)
-                                    .font(.system(size: 11.5))
-                                    .foregroundStyle(Color(nsColor: .linkColor))
-                                    .lineLimit(2)
-                                    .truncationMode(.middle)
-                                    .multilineTextAlignment(.leading)
-                            }
-                            .buttonStyle(.plain)
+                        detailRow(icon: "video") {
+                            meetingLinkContent(meetingLink)
                         }
                     }
 
                     if !event.attendees.isEmpty {
-                        attendeesSection
+                        detailRow(icon: "person.2") {
+                            attendeesContent
+                        }
                     }
 
                     if let notes = event.notes, !notes.isEmpty {
-                        notesSection(notes)
+                        detailRow(icon: "text.alignleft") {
+                            Text(notes)
+                                .font(.system(size: 12))
+                                .lineSpacing(2)
+                                .foregroundStyle(.primary.opacity(0.86))
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .textSelection(.enabled)
+                        }
                     }
                 }
-                .padding(12)
+                .padding(.horizontal, 14)
+                .padding(.top, 4)
+                .padding(.bottom, 14)
             }
 
-            Divider()
+            YoteiHairline()
 
             bottomActionBar
         }
     }
 
+    // MARK: - Header
+
     private var headerBar: some View {
-        HStack {
-            Button(action: onBack) {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("Back")
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 8)
-                .frame(minHeight: 24)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(isHoveringBack ? Color.primary.opacity(0.08) : Color.clear)
-                )
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onHover { isHoveringBack = $0 }
-            .help("Back to Schedule (Esc)")
+        HStack(spacing: 8) {
+            YoteiIconButton(systemName: "chevron.left", pointSize: 12, side: 26, action: onBack)
+                .help("Back to Schedule (Esc)")
 
-            Spacer()
-        }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-    }
+            Spacer(minLength: 8)
 
-    private var titleSection: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(event.title)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .textSelection(.enabled)
-
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 if event.isReminderEvent {
                     RoundedRectangle(cornerRadius: 2.5, style: .continuous)
-                        .strokeBorder(markerColor, lineWidth: 1.5)
-                        .frame(width: 9.5, height: 9.5)
+                        .strokeBorder(markerColor, lineWidth: 1.4)
+                        .frame(width: 8.5, height: 8.5)
                 } else {
                     Circle()
                         .fill(markerColor)
-                        .frame(width: 8, height: 8)
+                        .frame(width: 7, height: 7)
                 }
 
-                Text("\(event.calendarTitle) · \(event.accountTitle)")
+                Text(event.calendarTitle)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .truncationMode(.tail)
             }
+            .padding(.horizontal, 9)
+            .frame(height: 22)
+            .background(Capsule().fill(YoteiPalette.controlFill))
+            .help("\(event.calendarTitle) · \(event.accountTitle)")
         }
+        .padding(.leading, 9)
+        .padding(.trailing, 12)
+        .padding(.top, 10)
+        .padding(.bottom, 8)
     }
 
-    private var timeSection: some View {
-        detailRow(icon: "clock", title: "When") {
-            Text(YoteiDateFormatting.detailDateLine(for: event, calendar: calendar))
-                .font(.system(size: 12))
-                .monospacedDigit()
+    // MARK: - Hero
+
+    private var heroSection: some View {
+        HStack(alignment: .top, spacing: 11) {
+            Capsule()
+                .fill(markerColor)
+                .frame(width: 3.5)
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(event.title)
+                    .font(.system(size: 18, weight: .semibold))
+                    .tracking(-0.3)
+                    .foregroundStyle(.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+
+                Text(YoteiDateFormatting.detailDateLine(for: event, calendar: calendar))
+                    .font(.system(size: 12.5))
+                    .lineSpacing(2)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 1)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    // MARK: - Rows
+
+    private func meetingLinkContent(_ meetingLink: MeetingLink) -> some View {
+        Button {
+            onJoin(meetingLink)
+        } label: {
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(meetingLink.displayLabel)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.primary)
+
+                Text(Self.compactLinkText(meetingLink.url))
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color(nsColor: .linkColor))
+                    .underline(isHoveringLink)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHoveringLink = $0 }
+        .help(meetingLink.url.absoluteString)
+    }
+
+    private var attendeesContent: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(attendeeSummary)
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
 
-    private var attendeesSection: some View {
-        detailRow(icon: "person.2", title: "Attendees (\(event.attendees.count))") {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 7) {
                 ForEach(event.attendees) { attendee in
-                    HStack(spacing: 7) {
-                        Image(systemName: attendeeIconName(for: attendee.status))
-                            .font(.system(size: 11))
-                            .foregroundStyle(attendeeIconColor(for: attendee.status))
-                            .frame(width: 14)
+                    HStack(spacing: 8) {
+                        Text(Self.initials(for: attendee.name))
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 24)
+                            .background(Circle().fill(Color.primary.opacity(0.08)))
 
                         VStack(alignment: .leading, spacing: 0.5) {
                             HStack(spacing: 4) {
@@ -155,115 +205,133 @@ struct EventDetailView: View {
 
                                 if attendee.isCurrentUser,
                                    attendee.name.caseInsensitiveCompare("You") != .orderedSame {
-                                    Text("(You)")
-                                        .font(.system(size: 10.5))
+                                    Text("You")
+                                        .font(.system(size: 9.5, weight: .medium))
                                         .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 5)
+                                        .frame(height: 14)
+                                        .background(Capsule().fill(YoteiPalette.controlFill))
                                 }
                             }
 
                             if let email = attendee.email, email.caseInsensitiveCompare(attendee.name) != .orderedSame {
                                 Text(email)
                                     .font(.system(size: 10.5))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(.tertiary)
                                     .lineLimit(1)
+                                    .truncationMode(.middle)
                             }
                         }
+
+                        Spacer(minLength: 4)
+
+                        Image(systemName: attendeeIconName(for: attendee.status))
+                            .font(.system(size: 12))
+                            .foregroundStyle(attendeeIconColor(for: attendee.status))
+                            .help(attendeeStatusLabel(for: attendee.status))
                     }
                 }
             }
         }
     }
 
-    private func notesSection(_ notes: String) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Label("Notes", systemImage: "note.text")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+    private var attendeeSummary: String {
+        let count = event.attendees.count
+        let noun = count == 1 ? "attendee" : "attendees"
+        return "\(count) \(noun) · \(acceptedCount) accepted"
+    }
 
-            ScrollView(.vertical) {
-                Text(notes)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.primary)
+    private func detailRow<Content: View>(
+        icon: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(spacing: 0) {
+            YoteiHairline(opacity: 0.08)
+
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: icon)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.tertiary)
+                    .frame(width: 16, height: 16, alignment: .center)
+
+                content()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .textSelection(.enabled)
-                    .padding(9)
             }
-            .frame(maxHeight: 130)
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(Color.primary.opacity(0.04))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 6)
-                    .strokeBorder(Color(nsColor: .separatorColor).opacity(0.65), lineWidth: 0.75)
-            )
+            .padding(.vertical, 11)
         }
     }
 
+    // MARK: - Actions
+
     private var bottomActionBar: some View {
         HStack(spacing: 8) {
+            Button(action: onOpenInCalendar) {
+                HStack(spacing: 5) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 11, weight: .medium))
+                    Text(openInCalendarLabel)
+                        .font(.system(size: 12, weight: .medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 10)
+                .frame(maxWidth: .infinity)
+                .frame(height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isHoveringOpenCalendar ? YoteiPalette.controlFillHover : YoteiPalette.controlFill)
+                )
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isHoveringOpenCalendar = $0 }
+
             if let meetingLink = event.meetingLink {
                 Button {
                     onJoin(meetingLink)
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "video.fill")
-                            .font(.system(size: 11))
+                            .font(.system(size: 10.5))
                         Text("Join \(meetingLink.displayLabel)")
                             .font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1)
                     }
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 12)
-                    .frame(height: 28)
+                    .padding(.horizontal, 10)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 30)
                     .background(
-                        RoundedRectangle(cornerRadius: 6)
-                            .fill(Color.accentColor)
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.accentColor.opacity(isHoveringJoin ? 0.86 : 1.0))
                     )
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .onHover { isHoveringJoin = $0 }
             }
-
-            Spacer(minLength: 4)
-
-            Button(action: onOpenInCalendar) {
-                HStack(spacing: 5) {
-                    Image(systemName: "calendar")
-                        .font(.system(size: 11))
-                    Text(openInCalendarLabel)
-                        .font(.system(size: 12, weight: .medium))
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(isHoveringOpenCalendar ? Color.primary.opacity(0.10) : Color.primary.opacity(0.05))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6)
-                        .strokeBorder(Color(nsColor: .separatorColor).opacity(0.8), lineWidth: 0.75)
-                )
-            }
-            .buttonStyle(.plain)
-            .onHover { isHoveringOpenCalendar = $0 }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
     }
 
-    private func detailRow<Content: View>(
-        icon: String,
-        title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Label(title, systemImage: icon)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(.secondary)
+    // MARK: - Helpers
 
-            content()
-                .padding(.leading, 20)
+    /// Host and path of a meeting URL without the scheme or query, for a one-line link label.
+    private static func compactLinkText(_ url: URL) -> String {
+        guard let host = url.host(), !host.isEmpty else {
+            return url.absoluteString
         }
+        let path = url.path()
+        return path == "/" ? host : host + path
+    }
+
+    private static func initials(for name: String) -> String {
+        let letters = name
+            .split(whereSeparator: { $0 == " " || $0 == "@" || $0 == "." })
+            .prefix(2)
+            .compactMap(\.first)
+        return String(letters).uppercased()
     }
 
     private func attendeeIconName(for status: AttendeeStatus) -> String {
@@ -275,7 +343,7 @@ struct EventDetailView: View {
         case .declined:
             return "xmark.circle.fill"
         case .pending, .unknown:
-            return "circle"
+            return "circle.dotted"
         }
     }
 
@@ -288,7 +356,20 @@ struct EventDetailView: View {
         case .declined:
             return Color(nsColor: .systemRed)
         case .pending, .unknown:
-            return .secondary
+            return Color(nsColor: .tertiaryLabelColor)
+        }
+    }
+
+    private func attendeeStatusLabel(for status: AttendeeStatus) -> String {
+        switch status {
+        case .accepted:
+            return "Accepted"
+        case .tentative:
+            return "Maybe"
+        case .declined:
+            return "Declined"
+        case .pending, .unknown:
+            return "No response"
         }
     }
 }

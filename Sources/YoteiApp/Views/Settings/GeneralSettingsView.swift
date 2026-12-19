@@ -6,6 +6,7 @@ struct GeneralSettingsView: View {
     let store: YoteiStore
     let updateController: UpdateController
 
+    @Environment(\.colorScheme) private var colorScheme
     @State private var launchAtLoginNote: String?
     @State private var calendarApps: [CalendarAppOption] = YoteiActions.availableCalendarApps()
 
@@ -24,32 +25,53 @@ struct GeneralSettingsView: View {
                     }
                 }
 
+            }
+
+            Section("Popover") {
                 Picker("Calendar name on events", selection: calendarNameDisplayBinding) {
                     ForEach(CalendarNameDisplayMode.allCases, id: \.self) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
+                .pickerStyle(.segmented)
 
-                Picker("Calendar colors", selection: calendarColorStyleBinding) {
+                Picker(selection: calendarColorStyleBinding) {
                     ForEach(CalendarColorStyle.allCases, id: \.self) { style in
                         Text(style.displayName).tag(style)
                     }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("Calendar colors")
+                        calendarColorPreview
+                    }
                 }
+                .pickerStyle(.segmented)
 
                 HStack(spacing: 10) {
-                    Text("Popover transparency")
+                    Text("Transparency")
                         .fixedSize()
 
                     Slider(
                         value: popoverTransparencySliderBinding,
                         in: 0...100
-                    )
+                    ) {
+                        EmptyView()
+                    } minimumValueLabel: {
+                        Image(systemName: "square.fill")
+                            .font(.system(size: 9))
+                            .foregroundStyle(.tertiary)
+                    } maximumValueLabel: {
+                        Image(systemName: "square.dashed")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .padding(.leading, 28)
 
                     Text("\(Int(round(store.setStore.preferences.clampedPopoverTransparency * 100)))%")
                         .font(.callout)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
-                        .frame(width: 40, alignment: .trailing)
+                        .frame(width: 36, alignment: .trailing)
                 }
             }
 
@@ -62,6 +84,7 @@ struct GeneralSettingsView: View {
                     Text(launchAtLoginNote)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -118,6 +141,7 @@ struct GeneralSettingsView: View {
                     Text("Built from source — updates open GitHub Releases.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -131,6 +155,32 @@ struct GeneralSettingsView: View {
             calendarApps = YoteiActions.availableCalendarApps()
             syncLoginItemStatus()
         }
+    }
+
+    /// Live sample of the user's calendar colors under the selected color style.
+    private var calendarColorPreview: some View {
+        HStack(spacing: 3) {
+            ForEach(Array(previewColors.enumerated()), id: \.offset) { _, color in
+                Circle()
+                    .fill(
+                        color.swiftUIColor(
+                            for: store.setStore.preferences.calendarColorStyle,
+                            colorScheme: colorScheme
+                        )
+                    )
+                    .frame(width: 7, height: 7)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var previewColors: [CalendarColor] {
+        var seen = Set<CalendarColor>()
+        return store.calendars
+            .map(\.color)
+            .filter { seen.insert($0).inserted }
+            .prefix(5)
+            .map { $0 }
     }
 
     // MARK: - Bindings

@@ -38,7 +38,7 @@ struct ScheduleListView: View {
                         ForEach(store.scheduleSections) { section in
                             Section {
                                 daySectionBody(section)
-                                    .padding(.horizontal, 12)
+                                    .padding(.horizontal, 8)
                                     .padding(.bottom, 8)
                                     .background(
                                         GeometryReader { geo in
@@ -80,26 +80,26 @@ struct ScheduleListView: View {
             calendar: store.calendar
         )
 
-        let backdropOpacity = 1.0 - store.setStore.preferences.clampedPopoverTransparency
-        let headerBackingOpacity = backdropOpacity >= 0.99 ? 1.0 : min(1.0, backdropOpacity + 0.06)
+        let headerBackingOpacity = 1.0 - store.setStore.preferences.clampedPopoverTransparency
 
-        return HStack(spacing: 5) {
-            Text(header.lead)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(header.isToday ? Color(nsColor: .systemRed) : .secondary)
+        return HStack(spacing: 6) {
+            YoteiCapsLabel(
+                text: header.lead,
+                color: header.isToday ? YoteiPalette.today : .secondary
+            )
 
             Text(header.dateText)
-                .font(.system(size: 11, weight: .regular))
+                .font(.system(size: 10.5, weight: .regular))
                 .foregroundStyle(.secondary)
 
-            Spacer()
+            YoteiHairline(opacity: 0.08)
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
-        .padding(.bottom, 3)
+        .padding(.horizontal, 14)
+        .padding(.top, 9)
+        .padding(.bottom, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
-            Color(nsColor: .windowBackgroundColor)
+            YoteiPalette.surface
                 .opacity(headerBackingOpacity)
         )
         .background(.regularMaterial)
@@ -118,9 +118,9 @@ struct ScheduleListView: View {
                 let birthdayItems = section.allDayItems.filter { $0.event.isBirthdayEvent }
 
                 if !regularAllDayItems.isEmpty || !birthdayItems.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 5) {
                         if !regularAllDayItems.isEmpty {
-                            FlowLayout(horizontalSpacing: 4, verticalSpacing: 4) {
+                            FlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
                                 ForEach(regularAllDayItems) { item in
                                     AllDayEventPillView(
                                         item: item,
@@ -134,7 +134,7 @@ struct ScheduleListView: View {
                         }
 
                         if !birthdayItems.isEmpty {
-                            VStack(alignment: .leading, spacing: 3) {
+                            FlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
                                 ForEach(birthdayItems) { item in
                                     AllDayEventPillView(
                                         item: item,
@@ -147,7 +147,9 @@ struct ScheduleListView: View {
                             }
                         }
                     }
-                    .padding(.vertical, 2)
+                    .padding(.horizontal, 6)
+                    .padding(.top, 1)
+                    .padding(.bottom, 4)
                 }
 
                 if !section.timedItems.isEmpty {
@@ -171,7 +173,7 @@ struct ScheduleListView: View {
     }
 
     private var emptySelectedDayView: some View {
-        VStack(spacing: 6) {
+        VStack(spacing: 8) {
             Text(emptyDayMessage)
                 .font(.system(size: 12, weight: .regular))
                 .foregroundStyle(.secondary)
@@ -184,27 +186,25 @@ struct ScheduleListView: View {
                     Text("Show All Calendars")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.primary)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 11)
                         .frame(height: 22)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(Color.primary.opacity(0.06))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .strokeBorder(Color(nsColor: .separatorColor).opacity(0.75), lineWidth: 0.75)
-                        )
+                        .background(Capsule().fill(YoteiPalette.controlFill))
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
+        .padding(.vertical, 16)
         .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(Color.primary.opacity(0.03))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(
+                    Color.primary.opacity(0.10),
+                    style: StrokeStyle(lineWidth: 0.75, dash: [3, 3])
+                )
         )
+        .padding(.horizontal, 6)
     }
 
     private var emptyDayMessage: String {
@@ -243,45 +243,49 @@ private struct AllDayEventPillView: View {
         return "\(event.title) · All-day · \(event.calendarTitle) · \(event.accountTitle)"
     }
 
+    /// Birthday titles drop a leading cake emoji because the pill draws its own gift glyph.
     private var displayTitle: String {
-        guard event.isBirthdayEvent else { return event.title }
-        if event.title.hasPrefix("🎂") {
-            return event.title
-        }
-        return "🎂 \(event.title)"
+        guard event.isBirthdayEvent, event.title.hasPrefix("🎂") else { return event.title }
+        return String(event.title.dropFirst()).trimmingCharacters(in: .whitespaces)
     }
 
     private var pillForeground: Color {
         event.calendarColor.allDayPillForeground(for: colorStyle, colorScheme: colorScheme)
     }
 
+    private var glyphStyle: AnyShapeStyle {
+        colorStyle == .subtle
+            ? AnyShapeStyle(.secondary)
+            : AnyShapeStyle(pillForeground.opacity(0.9))
+    }
+
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 if event.isReminderEvent {
                     RoundedRectangle(cornerRadius: 2.5, style: .continuous)
                         .strokeBorder(pillForeground.opacity(0.9), lineWidth: 1.3)
                         .frame(width: 9, height: 9)
-                } else if !event.isBirthdayEvent, let accountSymbolName {
+                } else if event.isBirthdayEvent {
+                    Image(systemName: "gift.fill")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(glyphStyle)
+                } else if let accountSymbolName {
                     Image(systemName: accountSymbolName)
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(
-                            colorStyle == .subtle
-                                ? AnyShapeStyle(.secondary)
-                                : AnyShapeStyle(pillForeground.opacity(0.88))
-                        )
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(glyphStyle)
                 }
 
                 Text(displayTitle)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(pillForeground)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
-            .padding(.horizontal, 6)
-            .frame(height: 18)
+            .padding(.horizontal, 8)
+            .frame(height: 21)
             .background(
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                RoundedRectangle(cornerRadius: 6.5, style: .continuous)
                     .fill(
                         event.calendarColor.allDayPillBackground(
                             for: colorStyle,
@@ -366,8 +370,10 @@ struct CalendarAccessView: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "calendar.badge.exclamationmark")
-                .font(.system(size: 28, weight: .regular))
+                .font(.system(size: 26, weight: .regular))
                 .foregroundStyle(.secondary)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(YoteiPalette.controlFill))
 
             Text(titleText)
                 .font(.system(size: 13, weight: .semibold))
@@ -384,10 +390,10 @@ struct CalendarAccessView: View {
                     Text("Allow Calendar Access")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 14)
-                        .frame(height: 28)
+                        .padding(.horizontal, 16)
+                        .frame(height: 30)
                         .background(
-                            RoundedRectangle(cornerRadius: 6)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(Color.accentColor)
                         )
                 }
@@ -397,15 +403,11 @@ struct CalendarAccessView: View {
                     Text("Open System Settings")
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.primary)
-                        .padding(.horizontal, 14)
-                        .frame(height: 28)
+                        .padding(.horizontal, 16)
+                        .frame(height: 30)
                         .background(
-                            RoundedRectangle(cornerRadius: 6)
-                                .fill(Color.primary.opacity(0.07))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(Color(nsColor: .separatorColor), lineWidth: 0.75)
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(YoteiPalette.controlFill)
                         )
                 }
                 .buttonStyle(.plain)

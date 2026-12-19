@@ -56,7 +56,7 @@ struct PopoverRootView: View {
         .frame(width: PopoverLayout.width)
         .frame(minHeight: PopoverLayout.minHeight, maxHeight: .infinity)
         .background(
-            Color(nsColor: .windowBackgroundColor)
+            YoteiPalette.surface
                 .opacity(popoverBackdropOpacity)
                 .ignoresSafeArea()
         )
@@ -88,7 +88,7 @@ struct PopoverRootView: View {
                 }
             )
 
-            Divider()
+            YoteiHairline()
 
             ScheduleListView(
                 store: store,
@@ -104,8 +104,6 @@ struct PopoverRootView: View {
             if let updateController,
                updateController.shouldShowUpdateBanner,
                let available = updateController.availableUpdate {
-                Divider()
-
                 PopoverUpdateBannerView(
                     update: available,
                     onInstall: {
@@ -117,7 +115,7 @@ struct PopoverRootView: View {
                 )
             }
 
-            Divider()
+            YoteiHairline()
 
             PopoverFooterView(
                 store: store,
@@ -132,18 +130,18 @@ private struct PopoverUpdateBannerView: View {
     let onInstall: () -> Void
     let onDismiss: () -> Void
 
-    @State private var isHoveringDismiss = false
+    @State private var isHoveringInstall = false
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Image(systemName: "arrow.down.circle.fill")
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14, weight: .semibold))
                 .foregroundStyle(Color.accentColor)
 
             Text(
                 update.isDownloadedReadyToInstall
-                    ? "Yotei \(update.version) ready to install"
-                    : "Yotei \(update.version) available"
+                    ? "Yotei \(update.version) is ready to install"
+                    : "Yotei \(update.version) is available"
             )
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(.primary)
@@ -156,31 +154,32 @@ private struct PopoverUpdateBannerView: View {
                 Text(update.isDownloadedReadyToInstall ? "Install" : "Update")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 8)
-                    .frame(height: 20)
+                    .padding(.horizontal, 11)
+                    .frame(height: 22)
                     .background(
-                        RoundedRectangle(cornerRadius: 5, style: .continuous)
-                            .fill(Color.accentColor)
+                        Capsule().fill(Color.accentColor.opacity(isHoveringInstall ? 0.86 : 1.0))
                     )
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
+            .onHover { isHoveringInstall = $0 }
 
-            Button(action: onDismiss) {
-                Image(systemName: "xmark")
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18, height: 18)
-                    .background(
-                        Circle()
-                            .fill(isHoveringDismiss ? Color.primary.opacity(0.10) : Color.clear)
-                    )
-            }
-            .buttonStyle(.plain)
-            .onHover { isHoveringDismiss = $0 }
-            .help("Dismiss until next check")
+            YoteiIconButton(systemName: "xmark", pointSize: 9, side: 20, action: onDismiss)
+                .help("Dismiss until next check")
         }
-        .padding(.horizontal, 12)
-        .frame(height: 32)
-        .background(Color.accentColor.opacity(0.10))
+        .padding(.leading, 10)
+        .padding(.trailing, 6)
+        .frame(height: 36)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.accentColor.opacity(0.13))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.accentColor.opacity(0.22), lineWidth: 0.5)
+        )
+        .padding(.horizontal, 8)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
 }

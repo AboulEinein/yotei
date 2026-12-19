@@ -32,11 +32,11 @@ enum SettingsTab: Int, CaseIterable {
     var preferredContentSize: NSSize {
         switch self {
         case .general:
-            return NSSize(width: 480, height: 536)
+            return NSSize(width: 480, height: 642)
         case .calendarSets:
             return NSSize(width: 680, height: 480)
         case .menuBar:
-            return NSSize(width: 480, height: 681)
+            return NSSize(width: 480, height: 763)
         }
     }
 }

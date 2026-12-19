@@ -1,7 +1,10 @@
 <div align="center">
   <img src="docs/screenshots/app-icon.png" width="96" alt="Yotei app icon" />
   <h1>Yotei (予定)</h1>
-  <p><strong>A lightweight, privacy-first native macOS menu bar calendar with Calendar Sets and a decoupled next-event ticker.</strong></p>
+  <p><strong>A lightweight, privacy-first native macOS menu bar calendar with Calendar Sets, compact ticker styles, and screen-sharing privacy.</strong></p>
+  <p>
+    <a href="https://abouleinein.github.io/yotei/"><strong>Try the Live Interactive Demo →</strong></a>
+  </p>
   <p>
     <a href="https://github.com/AboulEinein/yotei/actions/workflows/ci.yml">
       <img src="https://github.com/AboulEinein/yotei/actions/workflows/ci.yml/badge.svg" alt="CI status" />
@@ -22,15 +25,15 @@
   <tr>
     <td align="center" width="33%">
       <img src="docs/screenshots/popover-dark.png" alt="Yotei Popover in Dark Mode" width="260" /><br />
-      <sub><strong>Dark Mode Popover</strong> — Month grid, SF Symbol calendar icons, and one-click Join</sub>
+      <sub><strong>Dark Mode Popover</strong> — Live meeting card with progress bar, vermilion today, and one-click Join</sub>
     </td>
     <td align="center" width="33%">
       <img src="docs/screenshots/popover-light.png" alt="Yotei Popover in Light Mode" width="260" /><br />
-      <sub><strong>Light Mode Popover</strong> — Crisp native macOS styling and multi-calendar color dots</sub>
+      <sub><strong>Light Mode Popover</strong> — Art-directed paper surface and calendar-tinted icon tiles</sub>
     </td>
     <td align="center" width="33%">
-      <img src="docs/screenshots/popover-decoupled-nextup-dark.png" alt="Yotei Decoupled Next Up Banner" width="260" /><br />
-      <sub><strong>Decoupled Next Up</strong> — Browsing <em>Personal</em> while menu bar stays pinned to <em>Work</em></sub>
+      <img src="docs/screenshots/event-detail-dark.png" alt="Yotei Event Detail View" width="260" /><br />
+      <sub><strong>Event Detail</strong> — Attendee status avatars, agenda notes, and instant Join / Open in Calendar</sub>
     </td>
   </tr>
 </table>
@@ -39,11 +42,11 @@
   <tr>
     <td align="center" width="52%">
       <img src="docs/screenshots/settings-sets-dark.png" alt="Yotei Calendar Sets Settings" width="440" /><br />
-      <sub><strong>Calendar Sets</strong> — Group accounts, assign per-account/per-calendar SF Symbols, and reorder <code>⌘1</code>–<code>⌘9</code></sub>
+      <sub><strong>Calendar Sets</strong> — Control Popover and Menu Bar visibility per set, customize icons, and reorder <code>⌘1</code>–<code>⌘9</code></sub>
     </td>
     <td align="center" width="48%">
       <img src="docs/screenshots/settings-menubar-dark.png" alt="Yotei Menu Bar Settings with Live Preview" width="380" /><br />
-      <sub><strong>Menu Bar &amp; Privacy</strong> — Live menu bar preview, decoupled source set, and screen-sharing protection</sub>
+      <sub><strong>Menu Bar &amp; Privacy</strong> — Live Mount Yotei desktop preview, 6 compact ticker styles, and screen-sharing protection</sub>
     </td>
   </tr>
 </table>
@@ -53,11 +56,12 @@
 ## Features
 
 - **Calendar Sets (`⌘1`–`⌘9`)** — Group calendars across all your macOS accounts (iCloud, Google, Exchange, CalDAV) into focused views like *Work*, *Personal*, or *Work + Personal*, alongside a built-in *All Calendars* set. Drag to reorder and switch instantly from the popover, right-click menu, or `⌘1`–`⌘9`.
-- **Decoupled "Menu Bar Shows" (Strict No-Fallback Privacy)** — Pin your menu bar next-event ticker to a specific Calendar Set (e.g., *Work*) independently of what you browse in the popover. When pinned, the menu bar strictly shows events from that set and **never falls back** to other calendars when nothing is upcoming. If the popover is viewing another set that hides the menu bar's upcoming event, a compact **Next up** banner pins cleanly at the top of the popover.
+- **Per-Set Menu Bar Exclusions** — Your menu bar ticker follows the active Calendar Set, and each set lets you uncheck **Menu Bar** on individual calendars (including inside *All Calendars*) so noisy or shared calendars stay visible in the popover without taking over upcoming alerts.
+- **Six Compact Menu Bar Ticker Styles** — Choose **Two-Line Stacked** (default, built to fit comfortably beside a MacBook notch), **Auto-Compact (≤ 30m)**, **Compact Single-Line**, **Countdown Only**, **Icon + Dot (Imminent Badge)**, or **Full Single-Line**, with a live desktop preview in Settings.
 - **Display Mirroring & Screen Sharing Privacy** — Automatically hides menu bar event text during macOS display mirroring or Screen Sharing. For Zoom, Google Meet, or Teams window sharing, toggle **Hide Event Text (Privacy)** anytime from the right-click menu, or turn on **Countdown Only (Hide Title)** to display only `in 14m`.
-- **Per-Account & Per-Calendar SF Symbol Icons** — Assign SF Symbols to each calendar account with optional per-calendar overrides so you can tell *Engineering*, *Client Syncs*, and *Personal* events apart in a split second.
-- **Calendar Names On Hover or Always** — Keep the agenda ultra-clean by revealing calendar names only on hover, show them always, or hide them completely.
-- **One-Click Meeting Join (`⌘J`)** — Automatically detects Zoom, Google Meet, Microsoft Teams, Webex, FaceTime, and Whereby links from event URLs, locations, and notes, surfacing prominent **Join** buttons for active and imminent calls.
+- **Per-Account & Per-Calendar SF Symbol Icons** — Pick SF Symbols from a visual 4×4 icon grid for each calendar account with optional per-calendar overrides so you can tell *Engineering*, *Client Syncs*, and *Personal* events apart in a split second.
+- **Popover Customization** — Choose *Subtle*, *Balanced*, or *Vibrant* calendar colors, adjust **Popover transparency** (`0%–100%`), and show calendar names on events *On Hover*, *Always*, or *Off*.
+- **One-Click Meeting Join (`⌘J`)** — Automatically detects Zoom, Google Meet, Microsoft Teams, Webex, and FaceTime links from event URLs, locations, and notes, surfacing a live meeting card with progress bar and prominent **Join** buttons for active and imminent calls.
 - **Default Calendar App Chooser** — Open full events directly in your preferred installed macOS calendar app (Apple Calendar, Fantastical, Notion Calendar, BusyCal, Morgen, Vimcal, or Outlook).
 - **Keyboard-First Navigation** — Browse days, weeks, and months, switch Calendar Sets, inspect events, and join calls without lifting your hands from the keyboard.
 - **100% Native macOS** — Built with Swift 6, SwiftUI, AppKit, and EventKit for instant startup, low memory footprint, and crisp native macOS 15 Sequoia integration.
@@ -133,7 +137,7 @@ When the Yotei popover is open:
 | `⌘R` | Refresh calendars |
 | `⌘,` | Open Settings |
 
-Right-click (or `Control`-click) the menu bar icon for quick access to Calendar Sets, **Menu Bar Shows**, privacy toggles, refresh, **Check for Updates…**, Settings, and Quit.
+Right-click (or `Control`-click) the menu bar icon for quick access to Calendar Sets, privacy toggles, refresh, **Check for Updates…**, Settings, and Quit.
 
 ---
 

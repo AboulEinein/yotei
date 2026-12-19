@@ -27,7 +27,7 @@ enum YoteiMenuBarIcon {
         }
 
         let iconSize = base.size
-        let canvasSize = NSSize(width: ceil(iconSize.width + 2), height: statusBarHeight)
+        let canvasSize = NSSize(width: ceil(iconSize.width + 3), height: statusBarHeight)
         let image = NSImage(size: canvasSize, flipped: true) { _ in
             let iconRect = NSRect(
                 x: 0,
@@ -59,7 +59,7 @@ enum YoteiMenuBarIcon {
         let baseIcon = dateBadgeImage(forDay: clampedDay)
         let iconSize = baseIcon.size
 
-        let dotDiameter: CGFloat = 6.5
+        let dotDiameter: CGFloat = 6
 
         switch effectiveMode {
         case .stacked(let topText, let bottomText):
@@ -107,7 +107,7 @@ enum YoteiMenuBarIcon {
                 ]
                 let bottomAttrs: [NSAttributedString.Key: Any] = [
                     .font: bottomFont,
-                    .foregroundColor: NSColor.labelColor.withAlphaComponent(0.76),
+                    .foregroundColor: NSColor.labelColor.withAlphaComponent(0.70),
                     .paragraphStyle: paragraph
                 ]
 
@@ -134,7 +134,7 @@ enum YoteiMenuBarIcon {
             let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
             let textSize = measureSingleLine(text, font: font)
             let gapIconToDot: CGFloat = 5
-            let gapDotToText: CGFloat = 4.5
+            let gapDotToText: CGFloat = 5
             let totalWidth = ceil(iconSize.width + gapIconToDot + dotDiameter + gapDotToText + textSize.width + 1)
             let canvasSize = NSSize(width: totalWidth, height: statusBarHeight)
 
@@ -208,7 +208,7 @@ enum YoteiMenuBarIcon {
             let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .semibold)
             let textSize = measureSingleLine(text, font: font)
             let gapIconToPill: CGFloat = 5
-            let pillHorizontalPad: CGFloat = 5.5
+            let pillHorizontalPad: CGFloat = 6
             let pillHeight: CGFloat = 16
             let pillWidth = ceil(textSize.width + pillHorizontalPad * 2)
             let totalWidth = ceil(iconSize.width + gapIconToPill + pillWidth + 1)
@@ -232,13 +232,9 @@ enum YoteiMenuBarIcon {
                     width: pillWidth,
                     height: pillHeight
                 )
-                let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: 4.5, yRadius: 4.5)
-                accent.withAlphaComponent(isDark ? 0.30 : 0.16).setFill()
+                let pillPath = NSBezierPath(roundedRect: pillRect, xRadius: pillHeight / 2, yRadius: pillHeight / 2)
+                accent.withAlphaComponent(isDark ? 0.34 : 0.20).setFill()
                 pillPath.fill()
-
-                accent.withAlphaComponent(isDark ? 0.45 : 0.30).setStroke()
-                pillPath.lineWidth = 0.75
-                pillPath.stroke()
 
                 let textColor: NSColor
                 if isDark {
@@ -331,13 +327,20 @@ enum YoteiMenuBarIcon {
         tinted.draw(in: rect)
 
         if showUpdateDot {
-            let dotSize: CGFloat = 5.0
+            let dotSize: CGFloat = 5.5
             let dotRect = NSRect(
                 x: rect.maxX - dotSize + 1.5,
-                y: max(0.5, rect.minY - 1.0),
+                y: max(1.25, rect.minY - 1.0),
                 width: dotSize,
                 height: dotSize
             )
+            // Punch a clear ring out of the calendar glyph so the dot reads as a separate badge.
+            if let context = NSGraphicsContext.current?.cgContext {
+                context.saveGState()
+                context.setBlendMode(.clear)
+                context.fillEllipse(in: dotRect.insetBy(dx: -1.25, dy: -1.25))
+                context.restoreGState()
+            }
             NSColor.controlAccentColor.setFill()
             NSBezierPath(ovalIn: dotRect).fill()
         }

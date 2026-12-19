@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Yotei (予定) · Lightweight native macOS menu bar calendar</title>
 <meta name="description" content="A free, open-source, privacy-first native macOS menu bar calendar built in Swift 6 with Calendar Sets, six compact menu bar styles, and screen-sharing privacy." />
-<meta name="theme-color" content="#08090d" />
+<meta name="theme-color" content="#0a0a0c" />
 <link rel="icon" type="image/png" href="screenshots/app-icon.png" />
 
 <!-- Open Graph / social preview -->
@@ -22,1203 +22,1094 @@
 <meta name="twitter:image" content="https://abouleinein.github.io/yotei/social-preview.png" />
 
 <style>
-  /* ============================================================
-     Page tokens
-     ============================================================ */
-  :root {
-    --bg: #08090d;
-    --bg-2: #0e1016;
-    --line: rgba(255, 255, 255, 0.09);
-    --line-strong: rgba(255, 255, 255, 0.16);
-    --fg: #f3f4f7;
-    --fg-2: rgba(243, 244, 247, 0.66);
-    --fg-3: rgba(243, 244, 247, 0.42);
-    --red: #ff453a;
-    --blue: #0a84ff;
-    --green: #30d158;
-    --amber: #ffb340;
-    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
-    --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-    --ease: cubic-bezier(0.22, 1, 0.36, 1);
-    --spring: cubic-bezier(0.3, 1.25, 0.4, 1);
-  }
-
-  *, *::before, *::after { box-sizing: border-box; }
-
-  html {
-    scroll-behavior: smooth;
-    background: var(--bg);
-    color: var(--fg);
-    font-family: var(--sans);
-    -webkit-font-smoothing: antialiased;
-    -webkit-text-size-adjust: 100%;
-  }
-
-  body {
-    margin: 0;
-    background:
-      radial-gradient(1100px 520px at 78% -6%, rgba(255, 69, 58, 0.10), transparent 62%),
-      radial-gradient(900px 520px at 8% 4%, rgba(72, 96, 255, 0.11), transparent 64%),
-      var(--bg);
-    overflow-x: hidden;
-  }
-
-  a { color: inherit; text-decoration: none; }
-  button { font-family: inherit; }
-  .sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
-  .ico { width: 1em; height: 1em; flex-shrink: 0; display: inline-block; vertical-align: middle; }
-
-  :focus-visible { outline: 2px solid #6fb1ff; outline-offset: 2px; border-radius: 6px; }
-
-  .wrap, .wrap-wide { width: 100%; max-width: 1408px; margin: 0 auto; padding: 0 24px; }
-
-  kbd {
-    font: 600 11px/1 var(--mono);
-    padding: 3px 5px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    color: var(--fg);
-  }
-
-  /* ============================================================
-     Navigation
-     ============================================================ */
-  .nav {
-    position: sticky;
-    top: 0;
-    z-index: 80;
-    background: rgba(8, 9, 13, 0.72);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
-    border-bottom: 1px solid var(--line);
-  }
-
-  .nav-inner { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-
-  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
-  .brand img { width: 28px; height: 28px; display: block; }
-  .brand-jp { font-weight: 500; font-size: 13px; color: var(--fg-3); margin-left: 2px; }
-
-  .nav-links { display: flex; align-items: center; gap: 26px; font-size: 13.5px; font-weight: 500; color: var(--fg-2); }
-  .nav-links a { transition: color 0.15s; }
-  .nav-links a:hover { color: var(--fg); }
-
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    border-radius: 10px;
-    font-size: 14px;
-    font-weight: 600;
-    padding: 11px 16px;
-    border: 1px solid transparent;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: transform 0.16s var(--ease), background 0.16s, border-color 0.16s, box-shadow 0.16s;
-  }
-  .btn:active { transform: scale(0.98); }
-  .btn .ico { font-size: 15px; }
-  .btn-primary { background: #f3f4f7; color: #0b0c10; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset, 0 10px 30px rgba(0, 0, 0, 0.35); }
-  .btn-primary:hover { background: #fff; transform: translateY(-1px); }
-  .btn-ghost { background: rgba(255, 255, 255, 0.05); border-color: var(--line-strong); color: var(--fg); }
-  .btn-ghost:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.26); }
-  .btn-sm { padding: 7px 12px; font-size: 13px; border-radius: 8px; }
-
-  /* ============================================================
-     Hero
-     ============================================================ */
-  .hero { padding: 56px 0 36px; }
-  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: end; }
-  .hero-grid > * { min-width: 0; }
-
-  .eyebrow {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 12.5px;
-    font-weight: 600;
-    color: var(--fg-2);
-    padding: 5px 11px 5px 9px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: rgba(255, 255, 255, 0.04);
-    margin-bottom: 22px;
-  }
-  .eyebrow i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.18); }
-
-  h1 {
-    margin: 0 0 18px;
-    font-size: clamp(38px, 5.4vw, 68px);
-    line-height: 1.02;
-    letter-spacing: -0.045em;
-    font-weight: 700;
-    text-wrap: balance;
-  }
-  h1 em { font-style: normal; color: var(--red); }
-
-  .hero-sub { margin: 0; max-width: 560px; font-size: 17px; line-height: 1.55; color: var(--fg-2); text-wrap: pretty; }
-  .hero-sub strong { color: var(--fg); font-weight: 600; }
-
-  .install-card {
-    border: 1px solid var(--line-strong);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.025));
-    border-radius: 16px;
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-  .install-card .row { display: flex; gap: 10px; flex-wrap: wrap; }
-  .install-card .row .btn { flex: 1 1 150px; }
-
-  .cmd {
-    display: flex;
-    align-items: stretch;
-    min-width: 0;
-    border-radius: 10px;
-    border: 1px solid var(--line-strong);
-    background: rgba(0, 0, 0, 0.42);
-    font: 500 13px/1 var(--mono);
-    overflow: hidden;
-  }
-  .cmd-text { flex: 1; min-width: 0; display: flex; align-items: center; gap: 9px; padding: 12px 13px; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-  .cmd-text::-webkit-scrollbar { display: none; }
-  .cmd-text b { color: var(--green); font-weight: 700; user-select: none; }
-  .copy {
-    appearance: none;
-    border: 0;
-    border-left: 1px solid var(--line-strong);
-    background: rgba(255, 255, 255, 0.05);
-    color: var(--fg);
-    font: 600 12.5px/1 var(--sans);
-    padding: 0 14px;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.15s, color 0.15s;
-  }
-  .copy:hover { background: rgba(255, 255, 255, 0.12); }
-  .copy.copied { background: rgba(48, 209, 88, 0.18); color: #9af0b1; }
-
-  .meta { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--fg-3); }
-  .meta span + span::before { content: "·"; margin-right: 14px; }
-  .jump { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--fg-2); border-bottom: 1px solid var(--line-strong); padding-bottom: 2px; align-self: flex-start; transition: color 0.15s, border-color 0.15s; }
-  .jump:hover { color: var(--fg); border-color: var(--fg-2); }
-
-  /* ============================================================
-     Try section head
-     ============================================================ */
-  .try { padding: 28px 0 72px; scroll-margin-top: 64px; }
-  .try-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px 32px; flex-wrap: wrap; margin-bottom: 18px; }
-  .try-head h2 { margin: 0; font-size: clamp(22px, 2.4vw, 30px); letter-spacing: -0.03em; font-weight: 700; }
-  .try-head p { margin: 6px 0 0; font-size: 14.5px; color: var(--fg-2); }
-
-  .tries { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .tries-label { font-size: 12.5px; color: var(--fg-3); margin-right: 4px; }
-  .try-chip {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    font: 500 13px/1 var(--sans);
-    color: var(--fg);
-    padding: 8px 12px;
-    border-radius: 999px;
-    border: 1px solid var(--line-strong);
-    background: rgba(255, 255, 255, 0.04);
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, transform 0.16s var(--ease);
-  }
-  .try-chip:hover { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.3); transform: translateY(-1px); }
-  .try-chip i { font-style: normal; font: 600 11px/1 var(--mono); color: var(--fg-3); }
-
-  /* ============================================================
-     macOS stage
-     ============================================================ */
-  .stage {
-    /* dark appearance tokens */
-    --mb-fg: rgba(255, 255, 255, 0.96);
-    --mb-hl: rgba(255, 255, 255, 0.2);
-    --mb-hover: rgba(255, 255, 255, 0.12);
-    --mb-scrim: linear-gradient(rgba(0, 0, 0, 0.26), rgba(0, 0, 0, 0.08));
-    --pop-bg: rgba(44, 44, 47, 0.955);
-    --pop-solid: #2d2d30;
-    --pop-fg: rgba(255, 255, 255, 0.93);
-    --pop-2: rgba(255, 255, 255, 0.56);
-    --pop-3: rgba(255, 255, 255, 0.3);
-    --pop-line: rgba(255, 255, 255, 0.11);
-    --pop-fill: rgba(255, 255, 255, 0.075);
-    --pop-hover: rgba(255, 255, 255, 0.065);
-    --pop-edge: rgba(255, 255, 255, 0.17);
-    --today: #ff453a;
-    --win-bg: #262628;
-    --win-bar: #323235;
-    --win-side: #2c2c2f;
-    --group: rgba(255, 255, 255, 0.045);
-    --group-line: rgba(255, 255, 255, 0.1);
-    --ctl: rgba(255, 255, 255, 0.14);
-    --track: rgba(255, 255, 255, 0.16);
-    --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.6), 0 24px 70px rgba(0, 0, 0, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35);
-    --mix: #fff;
-
-    position: relative;
-    isolation: isolate;
-    height: clamp(690px, 54vw, 800px);
-    border-radius: 22px;
-    overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.14);
-    box-shadow: 0 40px 120px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.6);
-    background: #0b0b14;
-    font-size: 13px;
-    color: var(--pop-fg);
-    user-select: none;
-    -webkit-user-select: none;
-    font-variant-numeric: tabular-nums;
-    outline: none;
-  }
-
-  .stage[data-appearance="light"] {
-    --mb-fg: rgba(0, 0, 0, 0.86);
-    --mb-hl: rgba(0, 0, 0, 0.12);
-    --mb-hover: rgba(0, 0, 0, 0.07);
-    --mb-scrim: linear-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.14));
-    --pop-bg: rgba(238, 238, 239, 0.955);
-    --pop-solid: #ededee;
-    --pop-fg: rgba(0, 0, 0, 0.88);
-    --pop-2: rgba(0, 0, 0, 0.5);
-    --pop-3: rgba(0, 0, 0, 0.28);
-    --pop-line: rgba(0, 0, 0, 0.1);
-    --pop-fill: rgba(0, 0, 0, 0.055);
-    --pop-hover: rgba(0, 0, 0, 0.05);
-    --pop-edge: rgba(0, 0, 0, 0.14);
-    --today: #ff3b30;
-    --win-bg: #ececec;
-    --win-bar: #e2e2e3;
-    --win-side: #e4e4e5;
-    --group: rgba(0, 0, 0, 0.035);
-    --group-line: rgba(0, 0, 0, 0.09);
-    --ctl: rgba(0, 0, 0, 0.1);
-    --track: rgba(0, 0, 0, 0.14);
-    --shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.22), 0 24px 70px rgba(20, 30, 60, 0.28), 0 6px 18px rgba(20, 30, 60, 0.16);
-    --mix: #000;
-  }
-
-  /* Calendar colors read slightly deeper on light surfaces. */
-  .stage [style*="--c"] { --cc: var(--c); }
-  .stage[data-appearance="light"] .popover [style*="--c"],
-  .stage[data-appearance="light"] .win [style*="--c"] { --cc: color-mix(in srgb, var(--c) 82%, #000); }
-
-  /* ---------- Wallpapers ---------- */
-  .wp, .wp .sky, .grain { position: absolute; inset: 0; }
-  .wp { opacity: 0; transition: opacity 0.7s ease; z-index: -3; }
-  .stage[data-wp="ridge"] .wp-ridge,
-  .stage[data-wp="aurora"] .wp-aurora,
-  .stage[data-wp="ink"] .wp-ink { opacity: 1; }
-  .wp .sky { transition: opacity 0.7s ease; }
-  .wp .sky-light { opacity: 0; }
-  .stage[data-appearance="light"] .wp .sky-light { opacity: 1; }
-
-  .wp-photo {
-    position: absolute;
-    inset: 0;
-    background-position: center;
-    background-size: cover;
-    background-repeat: no-repeat;
-    transition: filter 0.7s ease, transform 0.7s ease;
-  }
-  .wp-ridge .wp-photo {
-    background-color: #16233b;
-    background-image: url("wallpapers/yotei-dusk.jpg");
-    background-position: center 56%;
-  }
-  .stage[data-appearance="light"] .wp-ridge .wp-photo {
-    filter: brightness(1.22) contrast(0.95) saturate(1.06);
-  }
-  .wp-aurora .wp-photo {
-    background-color: #141a24;
-    background-image: url("wallpapers/silk-waves.jpg");
-    background-position: center 54%;
-  }
-  .stage[data-appearance="light"] .wp-aurora .wp-photo {
-    filter: brightness(1.26) contrast(0.94) saturate(1.08);
-  }
-  .wp-ink .sky-dark {
-    background:
-      radial-gradient(50% 46% at 80% 86%, rgba(255, 69, 58, 0.34), transparent 70%),
-      radial-gradient(46% 40% at 12% 12%, rgba(90, 110, 160, 0.3), transparent 70%),
-      linear-gradient(160deg, #1b1c22 0%, #101116 55%, #0a0a0d 100%);
-  }
-  .wp-ink .sky-light {
-    background:
-      radial-gradient(50% 46% at 80% 86%, rgba(255, 110, 90, 0.36), transparent 70%),
-      radial-gradient(46% 40% at 12% 12%, rgba(120, 150, 220, 0.3), transparent 70%),
-      linear-gradient(160deg, #f6f2ea 0%, #ece7dd 60%, #e2dccf 100%);
-  }
-  .grain {
-    z-index: -2;
-    opacity: 0.07;
-    mix-blend-mode: overlay;
-    pointer-events: none;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
-  }
-
-  /* ---------- Menu bar ---------- */
-  .menubar {
-    position: absolute;
-    inset: 0 0 auto 0;
-    height: 32px;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 8px;
-    color: var(--mb-fg);
-    background: var(--mb-scrim);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
-    font-size: 13px;
-    font-weight: 500;
-    transition: color 0.4s;
-  }
-  .mb-left, .mb-right { display: flex; align-items: center; height: 100%; flex-shrink: 0; }
-  .mb-right { justify-content: flex-end; }
-  .mb-i {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    height: 24px;
-    padding: 0 9px;
-    border-radius: 6px;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-  .mb-left .mb-i:hover { background: var(--mb-hover); }
-  .mb-apple { padding: 0 11px 0 10px; font-size: 16px; }
-  .mb-apple .apple-glyph { display: none; margin-top: -2px; }
-  .mb-apple .apple-alt { width: 13px; height: 13px; border-radius: 4px; border: 1.6px solid currentColor; }
-  .is-apple .mb-apple .apple-glyph { display: inline; }
-  .is-apple .mb-apple .apple-alt { display: none; }
-  .mb-app { font-weight: 700; }
-  .mb-left.squeezed .mb-app { display: none; }
-
-  .notch {
-    position: absolute;
-    top: 0;
-    left: 50%;
-    width: 196px;
-    height: 32px;
-    margin-left: -98px;
-    background: #000;
-    border-radius: 0 0 11px 11px;
-    z-index: 2;
-    transition: transform 0.45s var(--ease), opacity 0.3s;
-  }
-  .notch::before, .notch::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    width: 8px;
-    height: 8px;
-    background: radial-gradient(circle at 0 100%, transparent 7.5px, #000 8px);
-  }
-  .notch::before { left: -8px; }
-  .notch::after { right: -8px; transform: scaleX(-1); }
-  .notch i { position: absolute; top: 12px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #2b3a55, #0a0d14 70%); }
-  .stage[data-notch="0"] .notch { transform: translateY(-34px); opacity: 0; }
-
-  .mb-n, .mb-sys { padding: 0 7px; font-size: 15px; animation: mb-in 0.3s var(--spring); }
-  .mb-n .ico, .mb-sys .ico { width: 16px; height: 16px; }
-  .mb-batt .ico { width: 25px; height: 12px; }
-  .mb-n.gone, .mb-sys.gone { display: none; }
-  .stage[data-crowded="0"] .mb-n { display: none; }
-  @keyframes mb-in { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
-
-  .mb-share { padding: 0 6px; animation: mb-in 0.3s var(--spring); }
-  .mb-share[hidden] { display: none; }
-  .mb-share span { display: grid; place-items: center; width: 24px; height: 17px; border-radius: 5.5px; background: #7d5bf6; color: #fff; font-size: 12px; box-shadow: 0 0 0 3px rgba(125, 91, 246, 0.25); }
-
-  .mb-clock { gap: 8px; padding: 0 8px 0 9px; }
-
-  /* Yotei status item */
-  .yotei-item {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    padding: 0 7px;
-    gap: 5px;
-    cursor: pointer;
-    position: relative;
-    transition: background 0.12s;
-  }
-  .yotei-item:hover { background: var(--mb-hover); }
-  .yotei-item.active { background: var(--mb-hl); }
-  .yotei-item[hidden] { display: none; }
-  .yotei-item.pulse::after {
-    content: "";
-    position: absolute;
-    inset: -3px;
-    border-radius: 9px;
-    border: 1.5px solid currentColor;
-    opacity: 0;
-    animation: pulse 2.2s ease-out 3;
-    pointer-events: none;
-  }
-  @keyframes pulse { 0% { opacity: 0.7; transform: scale(0.92); } 100% { opacity: 0; transform: scale(1.18); } }
-
-  /* Ticker pieces, shared by the menu bar, Settings preview and style cards */
-  .t-cal { width: 17px; height: 16px; flex-shrink: 0; display: block; }
-  .t-dot { width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
-  .t-stack { display: flex; flex-direction: column; justify-content: center; gap: 1px; min-width: 0; max-width: 156px; text-align: left; }
-  .t-stack b { font-size: 9.5px; font-weight: 600; line-height: 1.08; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .t-stack i { font-style: normal; font-size: 8.5px; font-weight: 500; line-height: 1.08; opacity: 0.78; white-space: nowrap; }
-  .t-cd { font-size: 12.5px; font-weight: 500; }
-  .t-cd.dim { opacity: 0.62; }
-  .t-inline { font-size: 13px; font-weight: 500; }
-  .t-pill {
-    font-size: 11px;
-    font-weight: 600;
-    line-height: 14.5px;
-    padding: 0 5.5px;
-    border-radius: 4.5px;
-    background: color-mix(in srgb, var(--c) 30%, transparent);
-    border: 0.75px solid color-mix(in srgb, var(--c) 45%, transparent);
-    color: color-mix(in srgb, var(--c) 45%, #fff);
-  }
-  .stage[data-appearance="light"] .menubar .t-pill,
-  .stage[data-appearance="light"] .prev-bar.is-light .t-pill {
-    background: color-mix(in srgb, var(--c) 16%, transparent);
-    border-color: color-mix(in srgb, var(--c) 30%, transparent);
-    color: color-mix(in srgb, var(--c) 70%, #000);
-  }
-
-  /* ---------- Popover ---------- */
-  .popover {
-    position: absolute;
-    top: 40px;
-    left: 0;
-    width: 320px;
-    height: min(706px, calc(100% - 58px));
-    z-index: 24;
-    border-radius: 12px;
-    transform-origin: var(--ax, 50%) -8px;
-    transition: opacity 0.2s ease, transform 0.26s var(--spring), left 0.3s var(--ease), visibility 0s;
-  }
-  .popover:not(.open) { opacity: 0; transform: scale(0.94) translateY(-6px); visibility: hidden; pointer-events: none; transition: opacity 0.14s ease, transform 0.16s ease, left 0.3s var(--ease), visibility 0s 0.16s; }
-  .pop-arrow {
-    position: absolute;
-    top: -6.5px;
-    left: var(--ax, 50%);
-    width: 15px;
-    height: 15px;
-    margin-left: -7.5px;
-    background: var(--pop-solid);
-    border-left: 1px solid var(--pop-edge);
-    border-top: 1px solid var(--pop-edge);
-    border-radius: 3px 0 0 0;
-    transform: rotate(45deg);
-    transition: left 0.3s var(--ease), background 0.4s;
-  }
-  .pop-body {
-    position: relative;
-    height: 100%;
-    border-radius: 12px;
-    overflow: hidden;
-    background: var(--pop-bg);
-    -webkit-backdrop-filter: blur(34px) saturate(1.7);
-    backdrop-filter: blur(34px) saturate(1.7);
-    border: 1px solid var(--pop-edge);
-    box-shadow: var(--shadow);
-    color: var(--pop-fg);
-    transition: background 0.4s, color 0.4s, border-color 0.4s;
-  }
-  .pop-view { position: absolute; inset: 0; display: flex; flex-direction: column; transition: opacity 0.2s ease, transform 0.28s var(--ease); }
-  .pop-body[data-view="main"] .pop-detail { opacity: 0; transform: translateX(26px); pointer-events: none; visibility: hidden; transition: opacity 0.16s, transform 0.2s, visibility 0s 0.2s; }
-  .pop-body[data-view="detail"] .pop-main { opacity: 0; transform: translateX(-26px); pointer-events: none; visibility: hidden; transition: opacity 0.16s, transform 0.2s, visibility 0s 0.2s; }
-
-  .p-btn {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    cursor: pointer;
-    border-radius: 6px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.12s, opacity 0.12s;
-  }
-  .p-btn:hover { background: var(--pop-fill); }
-
-  .ph { display: flex; align-items: center; justify-content: space-between; padding: 9px 8px 5px 12px; flex-shrink: 0; }
-  .ph-title { font-size: 19px; letter-spacing: -0.02em; line-height: 1.2; }
-  .ph-title b { font-weight: 700; }
-  .ph-title span { color: var(--pop-2); font-weight: 400; margin-left: 4px; }
-  .ph-nav { display: flex; align-items: center; gap: 2px; }
-  .ph-nav .p-btn { width: 26px; height: 24px; font-size: 13px; color: var(--pop-2); }
-  .ph-nav .p-btn:hover { color: var(--pop-fg); }
-  .ph-today { width: auto !important; padding: 0 7px; font: 600 11.5px/1 var(--sans) !important; color: var(--today) !important; }
-
-  .nextup {
-    margin: 2px 8px 5px;
-    padding: 7px 8px 7px 10px;
-    border-radius: 8px;
-    background: var(--pop-fill);
-    display: flex;
-    align-items: center;
-    gap: 9px;
-    cursor: pointer;
-    flex-shrink: 0;
-    animation: drop-in 0.34s var(--spring);
-    transition: background 0.12s;
-  }
-  .nextup:hover { background: color-mix(in srgb, var(--pop-fg) 11%, transparent); }
-  .nextup .t-dot { width: 8px; height: 8px; background: var(--cc); align-self: flex-start; margin-top: 3px; }
-  .nextup-main { flex: 1; min-width: 0; }
-  .nextup-top { display: flex; align-items: center; gap: 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.04em; color: var(--pop-2); }
-  .nextup-top span { letter-spacing: 0; font-weight: 600; font-size: 10.5px; }
-  .nextup-top .ico { font-size: 12px; opacity: 0.8; }
-  .nextup-title { font-size: 13px; font-weight: 600; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @keyframes drop-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
-
-  .grid { padding: 2px 12px 9px; flex-shrink: 0; }
-  .wk-head { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; font-size: 10px; font-weight: 600; letter-spacing: 0.02em; color: var(--pop-2); height: 19px; align-items: center; }
-  .wk-head .is-today { color: var(--today); }
-  .wk { display: grid; grid-template-columns: repeat(7, 1fr); border-radius: 6px; transition: background 0.2s; }
-  .wk.band { background: var(--pop-fill); }
-  .day {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    height: 28px;
-    padding: 0;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    position: relative;
-  }
-  .day-n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 600; transition: background 0.15s, color 0.15s; }
-  .day:hover .day-n { background: var(--pop-fill); }
-  .day.is-out .day-n { color: var(--pop-3); font-weight: 500; }
-  .day.is-today .day-n { color: var(--today); font-weight: 700; }
-  .day.is-sel .day-n { background: var(--pop-3); color: var(--pop-fg); }
-  .day.is-today.is-sel .day-n { background: var(--today); color: #fff; }
-  .day-dots { display: flex; gap: 2px; height: 3.5px; margin-top: 0.5px; }
-  .day-dots i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--cc); }
-
-  .p-div { height: 1px; background: var(--pop-line); flex-shrink: 0; }
-
-  .agenda { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 96px; scrollbar-width: thin; scrollbar-color: var(--pop-3) transparent; }
-  .agenda::-webkit-scrollbar { width: 7px; }
-  .agenda::-webkit-scrollbar-thumb { background: var(--pop-3); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
-  .sec { padding-bottom: 12px; }
-  .sec-h {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    padding: 8px 12px 5px;
-    font-size: 11px;
-    background: color-mix(in srgb, var(--pop-solid) 74%, transparent);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-  }
-  .sec-h b { font-weight: 700; letter-spacing: 0.03em; color: var(--pop-2); }
-  .sec-h.today b { color: var(--today); }
-  .sec-h span { color: var(--pop-2); }
-  .sec-empty { padding: 4px 12px 2px; font-size: 12px; color: var(--pop-3); }
-
-  .pills { display: flex; flex-wrap: wrap; gap: 4px; padding: 1px 12px 4px; }
-  .pills.stack { flex-direction: column; align-items: flex-start; }
-  .pill {
-    appearance: none;
-    border: 0;
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    height: 18px;
-    padding: 0 8px 0 6px;
-    border-radius: 5px;
-    background: var(--cc);
-    color: #fff;
-    font: 700 11.5px/1 var(--sans);
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    transition: filter 0.12s, transform 0.16s var(--ease);
-  }
-  .pill:hover { filter: brightness(1.1); }
-  .pill:active { transform: scale(0.98); }
-  .pill .ico { font-size: 12px; }
-
-  .ev { display: flex; align-items: flex-start; gap: 0; padding: 4px 12px 5px 12px; cursor: pointer; position: relative; transition: background 0.12s; min-height: 40px; }
-  .ev:hover, .ev:focus-visible { background: var(--pop-hover); }
-  .ev-ico { width: 24px; flex-shrink: 0; display: flex; justify-content: center; padding-top: 1px; padding-right: 4px; color: var(--cc); font-size: 14px; }
-  .ev-ico .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--cc); margin-top: 3px; }
-  .ev-ico .box { width: 11px; height: 11px; border-radius: 3.5px; border: 1.8px solid var(--cc); margin-top: 1px; }
-  .ev-main { flex: 1; min-width: 0; }
-  .ev-time { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; color: var(--pop-2); white-space: nowrap; line-height: 15px; letter-spacing: 0.01em; }
-  .ev-time .ico { font-size: 12px; opacity: 0.75; }
-  .ev-badge { font-weight: 500; }
-  .ev-badge.now { color: var(--green); font-weight: 600; }
-  .ev-cal { font-weight: 500; overflow: hidden; text-overflow: ellipsis; opacity: 0; transition: opacity 0.15s; }
-  .ev-cal::before { content: "· "; }
-  .popover[data-calname="hover"] .ev:hover .ev-cal, .popover[data-calname="always"] .ev-cal { opacity: 0.9; }
-  .popover[data-calname="never"] .ev-cal { display: none; }
-  .ev-title { font-size: 13px; line-height: 17px; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev-loc { font-size: 11px; color: var(--pop-2); line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ev.live .ev-title { font-weight: 500; }
-  .ev.past { opacity: 0.45; }
-  .ev.declined { opacity: 0.5; }
-  .ev.declined .ev-title { text-decoration: line-through; }
-  .ev-join { align-self: center; flex-shrink: 0; margin-left: 8px; opacity: 0; transform: translateX(4px); transition: opacity 0.14s, transform 0.2s var(--ease); }
-  .ev.live .ev-join, .ev:hover .ev-join, .ev:focus-within .ev-join { opacity: 1; transform: none; }
-  @media (hover: none) { .ev-join { opacity: 1; transform: none; } }
-
-  .join {
-    appearance: none;
-    border: 0;
-    height: 20px;
-    padding: 0 9px;
-    border-radius: 5.5px;
-    background: var(--blue);
-    color: #fff;
-    font: 600 11.5px/1 var(--sans);
-    cursor: pointer;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    flex-shrink: 0;
-    transition: filter 0.12s, transform 0.16s var(--ease);
-  }
-  .join.live { background: var(--green); }
-  .join:hover { filter: brightness(1.1); }
-  .join:active { transform: scale(0.95); }
-  .join.big { height: 26px; padding: 0 12px; font-size: 12px; border-radius: 7px; }
-
-  .pf { height: 34px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; flex-shrink: 0; }
-  .pf .p-btn { width: 28px; height: 24px; font-size: 15px; color: var(--pop-2); }
-  .pf .p-btn:hover, .pf .p-btn.on { color: var(--pop-fg); }
-  .set-pill {
-    appearance: none;
-    border: 0;
-    height: 22px;
-    min-width: 150px;
-    padding: 0 10px;
-    border-radius: 999px;
-    background: var(--pop-fill);
-    color: inherit;
-    font: 600 11.5px/1 var(--sans);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    cursor: pointer;
-    transition: background 0.12s;
-  }
-  .set-pill:hover { background: color-mix(in srgb, var(--pop-fg) 14%, transparent); }
-  .set-pill .dots { display: inline-flex; gap: 2.5px; }
-  .set-pill .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--cc); }
-  .set-pill .ico { font-size: 11px; color: var(--pop-2); }
-
-  /* Event detail */
-  .dh { padding: 8px 8px 7px; flex-shrink: 0; }
-  .d-back { height: 24px; padding: 0 8px 0 5px; gap: 3px; font: 500 12px/1 var(--sans); }
-  .d-back .ico { font-size: 12px; }
-  .d-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 14px 16px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: thin; }
-  .d-title { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; user-select: text; -webkit-user-select: text; }
-  .d-cal { display: flex; align-items: center; gap: 6px; margin-top: 5px; font-size: 11px; font-weight: 500; color: var(--pop-2); }
-  .d-cal i { width: 8px; height: 8px; border-radius: 50%; background: var(--cc); }
-  .d-row { display: flex; gap: 9px; font-size: 12px; line-height: 1.4; }
-  .d-row > .ico { font-size: 13px; color: var(--pop-2); margin-top: 2px; }
-  .d-row small { display: block; font-size: 10.5px; color: var(--pop-2); }
-  .d-link { color: #4aa3ff; word-break: break-all; }
-  .stage[data-appearance="light"] .d-link { color: #0a6cdc; }
-  .d-people { display: flex; flex-direction: column; gap: 6px; }
-  .d-person { display: flex; align-items: center; gap: 7px; font-size: 12px; }
-  .d-person .ico { font-size: 13px; }
-  .d-person .ok { color: var(--green); }
-  .d-person .maybe { color: var(--pop-2); }
-  .d-person .no { color: var(--today); }
-  .d-person small { font-size: 10.5px; color: var(--pop-2); }
-  .d-label { display: flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; color: var(--pop-2); margin-bottom: 6px; }
-  .d-notes { padding: 9px 10px; border-radius: 8px; background: var(--pop-fill); font-size: 11.5px; line-height: 1.5; white-space: pre-line; user-select: text; -webkit-user-select: text; }
-  .df { padding: 9px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
-  .d-open { height: 26px; padding: 0 9px; gap: 6px; font: 500 12px/1 var(--sans); color: var(--pop-2); }
-  .d-open:hover { color: var(--pop-fg); }
-
-  /* ---------- Native menus ---------- */
-  .menu-layer { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
-  .menu {
-    position: absolute;
-    min-width: 214px;
-    padding: 5px;
-    border-radius: 9px;
-    background: var(--pop-bg);
-    -webkit-backdrop-filter: blur(34px) saturate(1.8);
-    backdrop-filter: blur(34px) saturate(1.8);
-    border: 1px solid var(--pop-edge);
-    box-shadow: var(--shadow);
-    color: var(--pop-fg);
-    font-size: 13px;
-    pointer-events: auto;
-    animation: menu-in 0.14s ease-out;
-    transform-origin: top left;
-  }
-  @keyframes menu-in { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
-  .menu-sep { height: 1px; margin: 5px 9px; background: var(--pop-line); }
-  .menu-head { padding: 4px 9px 3px 25px; font-size: 11px; font-weight: 600; color: var(--pop-2); }
-  .mi-wrap { position: relative; }
-  .menu-item {
-    appearance: none;
-    width: 100%;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    text-align: left;
-    height: 23px;
-    padding: 0 8px 0 5px;
-    border-radius: 5px;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    cursor: default;
-    white-space: nowrap;
-  }
-  .menu-item:disabled { color: var(--pop-3); }
-  .menu-item:not(:disabled):hover, .mi-wrap:hover > .menu-item, .mi-wrap.open > .menu-item, .menu-item:focus-visible { background: var(--blue); color: #fff; outline: none; }
-  .mi-check { width: 16px; display: grid; place-items: center; font-size: 12px; flex-shrink: 0; }
-  .mi-label { flex: 1; }
-  .mi-key { margin-left: 22px; opacity: 0.55; font-size: 12.5px; letter-spacing: 0.04em; }
-  .mi-arrow { margin-left: 16px; font-size: 11px; opacity: 0.7; }
-  .submenu { display: none; top: -6px; left: calc(100% - 2px); min-width: 180px; animation: none; }
-  .menu.sub-left .submenu { left: auto; right: calc(100% - 2px); }
-  .mi-wrap:hover > .submenu, .mi-wrap.open > .submenu { display: block; }
-
-  /* ---------- Settings window ---------- */
-  .win {
-    position: absolute;
-    top: 58px;
-    left: 56px;
-    width: 480px;
-    max-height: calc(100% - 158px);
-    z-index: 16;
-    display: flex;
-    flex-direction: column;
-    border-radius: 11px;
-    overflow: hidden;
-    background: var(--win-bg);
-    border: 1px solid var(--pop-edge);
-    box-shadow: var(--shadow);
-    color: var(--pop-fg);
-    transition: width 0.3s var(--ease), opacity 0.2s, transform 0.26s var(--spring), background 0.4s, color 0.4s, visibility 0s;
-    transform-origin: 50% 100%;
-  }
-  .win[data-tab="sets"] { width: 640px; }
-  .win:not(.open) { opacity: 0; transform: scale(0.94) translateY(14px); visibility: hidden; pointer-events: none; transition: opacity 0.14s, transform 0.16s, visibility 0s 0.16s; }
-  .win-bar { position: relative; background: var(--win-bar); border-bottom: 1px solid var(--pop-line); flex-shrink: 0; cursor: grab; touch-action: none; transition: background 0.4s; }
-  .win-bar:active { cursor: grabbing; }
-  .win-title { height: 28px; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
-  .lights { position: absolute; top: 8px; left: 10px; display: flex; gap: 8px; }
-  .lights button, .lights i { appearance: none; border: 0; padding: 0; width: 12px; height: 12px; border-radius: 50%; display: block; }
-  .lights .l-r { background: #ff5f57; cursor: pointer; }
-  .lights .l-y { background: #febc2e; }
-  .lights .l-g { background: var(--track); }
-  .lights .l-r:hover { filter: brightness(0.86); }
-  .tabs { display: flex; justify-content: center; gap: 2px; padding: 0 8px 6px; }
-  .tab {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    color: var(--pop-2);
-    font: 500 11px/1 var(--sans);
-    min-width: 78px;
-    padding: 6px 10px 5px;
-    border-radius: 7px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 4px;
-    cursor: pointer;
-    transition: background 0.12s, color 0.12s;
-  }
-  .tab .ico { font-size: 21px; }
-  .tab:hover { background: var(--pop-fill); }
-  .tab[aria-selected="true"] { background: var(--pop-fill); color: var(--blue); }
-  .win-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--pop-3) transparent; }
-  .pane { padding: 20px; }
-
-  .prev { border: 1px solid var(--group-line); border-radius: 9px; background: var(--group); padding: 9px 10px 8px; }
-  .prev-bar {
-    height: 28px;
-    border-radius: 7px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 12px;
-    padding: 0 12px;
-    color: #fff;
-    background: linear-gradient(100deg, #1a1d33, #2c2440 55%, #1d2a3c);
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    overflow: hidden;
-  }
-  .prev-bar.is-light { color: rgba(0, 0, 0, 0.86); background: linear-gradient(100deg, #cfdcf2, #e4d8ea 55%, #d4e4ee); border-color: rgba(0, 0, 0, 0.06); }
-  .prev-bar .t-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-  .prev-bar > .ico { font-size: 15px; }
-  .prev-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--pop-2); }
-  .prev-foot label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--pop-fg); }
-
-  .fsec { margin: 22px 0 8px 10px; font-size: 13px; font-weight: 700; }
-  .fg { border: 1px solid var(--group-line); border-radius: 9px; background: var(--group); }
-  .fr { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 38px; padding: 0 10px; }
-  .fr + .fr { border-top: 1px solid var(--group-line); }
-  .fr > span:first-child { min-width: 0; }
-  .fnote { margin: 8px 0 0; font-size: 11px; line-height: 1.5; color: var(--pop-2); }
-  .fnote i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--green); margin-right: 6px; }
-  .fnote i.hot { background: #a68bff; box-shadow: 0 0 0 3px rgba(125, 91, 246, 0.25); }
-
-  .sel-wrap { position: relative; display: inline-flex; align-items: center; max-width: 62%; }
-  .sel {
-    appearance: none;
-    -webkit-appearance: none;
-    border: 0;
-    background: transparent;
-    color: inherit;
-    font: 400 13px/1.2 var(--sans);
-    text-align: right;
-    text-align-last: right;
-    padding: 5px 24px 5px 6px;
-    border-radius: 6px;
-    cursor: pointer;
-    max-width: 100%;
-    text-overflow: ellipsis;
-  }
-  .sel:hover { background: var(--pop-fill); }
-  .sel option { color: #111; background: #fff; }
-  .sel-wrap .ico { position: absolute; right: 3px; top: 50%; margin-top: -8px; width: 16px; height: 16px; padding: 2.5px; border-radius: 4.5px; background: var(--ctl); pointer-events: none; }
-
-  .sw {
-    appearance: none;
-    border: 0;
-    padding: 0;
-    width: 30px;
-    height: 18px;
-    border-radius: 99px;
-    background: var(--track);
-    position: relative;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.2s;
-  }
-  .sw::after { content: ""; position: absolute; top: 1.5px; left: 1.5px; width: 15px; height: 15px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); transition: transform 0.24s var(--spring); }
-  .sw[aria-checked="true"] { background: var(--blue); }
-  .sw[aria-checked="true"]::after { transform: translateX(12px); }
-
-  .cb {
-    appearance: none;
-    border: 0;
-    padding: 0;
-    width: 15px;
-    height: 15px;
-    border-radius: 4px;
-    background: var(--track);
-    color: transparent;
-    display: grid;
-    place-items: center;
-    font-size: 11px;
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: background 0.15s;
-  }
-  .cb[aria-checked="true"] { background: var(--blue); color: #fff; }
-  .cb:disabled { opacity: 0.5; cursor: default; }
-
-  .rng { display: flex; align-items: center; gap: 12px; }
-  .rng input { appearance: none; -webkit-appearance: none; width: 138px; height: 4px; border-radius: 99px; background: var(--track); outline-offset: 6px; }
-  .rng input::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(0, 0, 0, 0.2); cursor: grab; }
-  .rng input::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4); cursor: grab; }
-  .rng output { min-width: 56px; text-align: right; color: var(--pop-2); }
-
-  /* Calendar Sets pane */
-  .sets { display: grid; grid-template-columns: 190px minmax(0, 1fr); min-height: 380px; }
-  .sets-side { background: var(--win-side); border-right: 1px solid var(--pop-line); padding: 8px; display: flex; flex-direction: column; gap: 2px; }
-  .set-row { appearance: none; border: 0; background: transparent; color: var(--pop-2); font: 400 13px/1 var(--sans); text-align: left; height: 32px; padding: 0 8px; border-radius: 6px; display: flex; align-items: center; gap: 6px; cursor: pointer; }
-  .set-row span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .set-row small { font-size: 11px; color: var(--pop-3); }
-  .set-row .ico { font-size: 13px; color: var(--pop-2); }
-  .set-row:hover { background: var(--pop-hover); }
-  .set-row[aria-selected="true"] { background: var(--pop-fill); color: var(--pop-fg); }
-  .sets-foot { margin-top: auto; padding: 8px 4px 0; font-size: 11px; line-height: 1.45; color: var(--pop-2); }
-  .sets-main { min-width: 0; }
-  .sets-top { padding: 14px 16px 12px; border-bottom: 1px solid var(--pop-line); }
-  .sets-top h3 { margin: 0; font-size: 15px; font-weight: 700; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-  .sets-top h3 small { font-size: 11px; font-weight: 400; color: var(--pop-2); }
-  .sets-top label { display: flex; align-items: center; gap: 9px; margin-top: 9px; font-size: 12.5px; }
-  .acct { padding: 14px 16px 2px; }
-  .acct-h { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; }
-  .acct-h .chipico { width: 28px; height: 20px; border-radius: 6px; background: var(--pop-fill); display: grid; place-items: center; font-size: 13px; color: var(--pop-2); }
-  .acct-h span:nth-child(2) { flex: 1; }
-  .acct-h button { appearance: none; border: 0; background: transparent; color: var(--pop-2); font: 400 11px/1 var(--sans); padding: 4px 5px; border-radius: 5px; cursor: pointer; }
-  .acct-h button:hover { color: var(--pop-fg); background: var(--pop-fill); }
-  .cal-row { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px; cursor: pointer; }
-  .cal-row + .cal-row { border-top: 1px solid var(--group-line); }
-  .cal-row i { width: 9px; height: 9px; border-radius: 50%; background: var(--cc); }
-  .cal-row span { flex: 1; }
-  .cal-row > .ico { font-size: 13px; color: var(--pop-3); }
-  .cal-row > .ico.tint { color: var(--cc); }
-
-  /* ---------- Dock, notification, toast ---------- */
-  .dock {
-    position: absolute;
-    left: 50%;
-    bottom: 10px;
-    transform: translateX(-50%);
-    z-index: 20;
-    display: flex;
-    align-items: flex-end;
-    gap: 6px;
-    padding: 6px 8px;
-    border-radius: 22px;
-    background: rgba(30, 30, 34, 0.5);
-    -webkit-backdrop-filter: blur(24px) saturate(1.8);
-    backdrop-filter: blur(24px) saturate(1.8);
-    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 0 0 0.5px rgba(0, 0, 0, 0.35), 0 10px 30px rgba(0, 0, 0, 0.3);
-  }
-  .stage[data-appearance="light"] .dock { background: rgba(255, 255, 255, 0.42); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.6), 0 0 0 0.5px rgba(0, 0, 0, 0.14), 0 10px 30px rgba(20, 30, 60, 0.2); }
-  .dock-item { appearance: none; border: 0; background: transparent; padding: 0; position: relative; display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-  .dock-tile { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; color: #fff; font-size: 24px; transition: transform 0.26s var(--spring); transform-origin: 50% 100%; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.25), 0 3px 8px rgba(0, 0, 0, 0.3); }
-  .dock-tile.app { box-shadow: none; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.35)); }
-  .dock-tile.app img { width: 56px; height: 56px; display: block; margin: -4px; }
-  .dock-tile.dl { background: linear-gradient(#4aa0ff, #1f6cf0); }
-  .dock-tile.gh { background: linear-gradient(#3a3a40, #17171a); }
-  .dock-item:hover .dock-tile { transform: translateY(-6px) scale(1.1); }
-  .dock-item:active .dock-tile { transform: translateY(-2px) scale(1.04); }
-  .dock-dot { width: 4px; height: 4px; border-radius: 50%; margin-top: 2px; background: transparent; transition: background 0.3s; }
-  .dock-item.running .dock-dot { background: var(--mb-fg); opacity: 0.8; }
-  .dock-tip { position: absolute; bottom: calc(100% + 12px); left: 50%; transform: translateX(-50%) translateY(4px); padding: 4px 9px; border-radius: 7px; background: rgba(40, 40, 44, 0.9); color: #fff; font-size: 12px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.14s, transform 0.2s var(--ease); }
-  .dock-item:hover .dock-tip, .dock-item:focus-visible .dock-tip { opacity: 1; transform: translateX(-50%); }
-  .dock-sep { width: 1px; height: 42px; margin: 0 2px 6px; background: rgba(255, 255, 255, 0.22); }
-  .stage[data-appearance="light"] .dock-sep { background: rgba(0, 0, 0, 0.16); }
-
-  .note {
-    position: absolute;
-    top: 42px;
-    right: 10px;
-    z-index: 22;
-    width: 336px;
-    max-width: calc(100% - 20px);
-    padding: 11px 12px;
-    border-radius: 16px;
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    background: var(--pop-bg);
-    -webkit-backdrop-filter: blur(30px) saturate(1.8);
-    backdrop-filter: blur(30px) saturate(1.8);
-    border: 1px solid var(--pop-edge);
-    box-shadow: var(--shadow);
-    animation: note-in 0.4s var(--spring);
-  }
-  .note[hidden] { display: none; }
-  .note img { width: 36px; height: 36px; flex-shrink: 0; }
-  .note div { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; color: var(--pop-2); }
-  .note b { display: block; color: var(--pop-fg); font-weight: 600; }
-  .note button { appearance: none; border: 0; padding: 6px 11px; border-radius: 99px; background: var(--pop-fill); color: var(--pop-fg); font: 500 12px/1 var(--sans); cursor: pointer; flex-shrink: 0; }
-  .note button:hover { background: color-mix(in srgb, var(--pop-fg) 16%, transparent); }
-  @keyframes note-in { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: none; } }
-
-  .toast {
-    position: absolute;
-    left: 50%;
-    bottom: 92px;
-    z-index: 70;
-    max-width: calc(100% - 32px);
-    padding: 8px 14px;
-    border-radius: 999px;
-    background: rgba(18, 18, 22, 0.86);
-    -webkit-backdrop-filter: blur(20px);
-    backdrop-filter: blur(20px);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    color: #fff;
-    font-size: 12.5px;
-    font-weight: 500;
-    text-align: center;
-    opacity: 0;
-    transform: translate(-50%, 10px);
-    pointer-events: none;
-    transition: opacity 0.2s, transform 0.3s var(--spring);
-  }
-  .toast.show { opacity: 1; transform: translate(-50%, 0); }
-
-  .share-frame { position: absolute; inset: 0; z-index: 75; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 3px #7d5bf6, inset 0 0 40px rgba(125, 91, 246, 0.35); opacity: 0; transition: opacity 0.3s; }
-  .stage.sharing .share-frame { opacity: 1; }
-
-  /* ============================================================
-     Deck below the stage
-     ============================================================ */
-  .deck { margin-top: 16px; border: 1px solid var(--line); border-radius: 18px; background: rgba(255, 255, 255, 0.025); padding: 16px; display: flex; flex-direction: column; gap: 16px; }
-  .deck-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px 20px; flex-wrap: wrap; }
-  .deck-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-3); }
-  .meter { margin: 0; font-size: 13px; color: var(--fg-2); }
-  .meter b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
-  .meter .warn { color: var(--amber); }
-  .meter .ok { color: #7fe39b; }
-
-  .styles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-  .style-card {
-    appearance: none;
-    text-align: left;
-    color: var(--fg);
-    border: 1px solid var(--line);
-    background: rgba(255, 255, 255, 0.03);
-    border-radius: 12px;
-    padding: 8px 8px 10px;
-    cursor: pointer;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    transition: border-color 0.15s, background 0.15s, transform 0.18s var(--ease);
-  }
-  .style-card:hover { background: rgba(255, 255, 255, 0.06); border-color: var(--line-strong); transform: translateY(-1px); }
-  .style-card[aria-checked="true"] { border-color: rgba(255, 255, 255, 0.55); background: rgba(255, 255, 255, 0.08); }
-  .card-bar {
-    height: 30px;
-    border-radius: 7px;
-    background: linear-gradient(100deg, #171a2e, #2a2140 60%, #1b2738);
-    border: 1px solid rgba(255, 255, 255, 0.07);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    padding: 0 3px;
-    overflow: hidden;
-    font-size: 13px;
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
-    -webkit-mask-image: linear-gradient(90deg, #000 82%, transparent);
-    mask-image: linear-gradient(90deg, #000 82%, transparent);
-  }
-  .card-bar .t-wrap { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; white-space: nowrap; flex-shrink: 0; }
-  .card-name { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; padding: 0 2px; font-size: 12.5px; font-weight: 600; }
-  .card-name span { min-width: 0; line-height: 1.25; }
-  .card-name small { font: 500 11px/1 var(--mono); color: var(--fg-3); flex-shrink: 0; }
-  .card-desc { padding: 0 2px; margin: -5px 0 0; font-size: 11.5px; line-height: 1.35; color: var(--fg-3); }
-
-  .ctrls { display: flex; flex-wrap: wrap; gap: 12px 22px; padding-top: 14px; border-top: 1px solid var(--line); }
-  .ctrl { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-  .ctrl > span { font-size: 11.5px; color: var(--fg-3); }
-  .seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid var(--line); }
-  .seg button { appearance: none; border: 0; background: transparent; color: var(--fg-2); font: 500 12.5px/1 var(--sans); padding: 7px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; transition: background 0.15s, color 0.15s; }
-  .seg button small { font: 500 11px/1 var(--mono); color: var(--fg-3); margin-left: 5px; }
-  .seg button:hover { color: var(--fg); }
-  .seg button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.14); color: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
-  .seg button.hot[aria-pressed="true"] { background: #7d5bf6; }
-  .swatches { display: inline-flex; gap: 8px; padding: 3px 0; }
-  .swatch { appearance: none; padding: 0; width: 44px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); cursor: pointer; position: relative; overflow: hidden; transition: transform 0.18s var(--ease), box-shadow 0.15s; }
-  .swatch:hover { transform: translateY(-1px); }
-  .swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px #fff; }
-  .swatch.ridge { background: url("wallpapers/yotei-dusk.jpg") center 60% / cover no-repeat, #18294a; }
-  .swatch.aurora { background: url("wallpapers/silk-waves.jpg") center / cover no-repeat, #141a24; }
-  .swatch.ink { background: radial-gradient(70% 80% at 85% 90%, rgba(255, 69, 58, 0.7), transparent 70%), #15161b; }
-
-  /* ============================================================
-     Sections
-     ============================================================ */
-  .section { padding: 72px 0; border-top: 1px solid var(--line); scroll-margin-top: 56px; }
-  .section-head { max-width: 640px; margin-bottom: 36px; }
-  .section-head h2 { margin: 0 0 10px; font-size: clamp(26px, 3.2vw, 40px); line-height: 1.08; letter-spacing: -0.035em; font-weight: 700; text-wrap: balance; }
-  .section-head p { margin: 0; font-size: 16px; line-height: 1.55; color: var(--fg-2); }
-
-  .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line); }
-  .feature { padding: 26px 24px 28px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); min-width: 0; transition: background 0.2s; }
-  .feature:hover { background: rgba(255, 255, 255, 0.025); }
-  .feature .n { font: 500 11.5px/1 var(--mono); color: var(--red); letter-spacing: 0.04em; }
-  .feature h3 { margin: 14px 0 8px; font-size: 17px; font-weight: 650; letter-spacing: -0.02em; }
-  .feature p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--fg-2); }
-  .feature p strong { color: var(--fg); font-weight: 600; }
-
-  .install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-  .panel { border: 1px solid var(--line-strong); border-radius: 16px; background: rgba(255, 255, 255, 0.03); padding: 22px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
-  .panel h3 { margin: 0; font-size: 16.5px; font-weight: 650; letter-spacing: -0.015em; }
-  .panel h3 small { font: 500 11.5px/1 var(--mono); color: var(--fg-3); margin-right: 8px; }
-  .panel p { margin: 0; font-size: 14px; line-height: 1.55; color: var(--fg-2); }
-  .panel code, .gate code { font: 500 12.5px/1 var(--mono); padding: 2px 6px; border-radius: 5px; background: rgba(255, 255, 255, 0.08); color: var(--fg); }
-  .panel .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: auto; }
-
-  .gate { margin-top: 16px; border: 1px solid rgba(255, 179, 64, 0.28); background: rgba(255, 179, 64, 0.06); border-radius: 16px; padding: 22px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px 32px; }
-  .gate > * { min-width: 0; }
-  .gate h3 { margin: 0 0 8px; font-size: 15.5px; font-weight: 650; color: #ffd08a; }
-  .gate p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--fg-2); }
-  .gate ol { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.7; color: var(--fg-2); }
-  .gate strong { color: var(--fg); font-weight: 600; }
-  .gate .cmd { margin-top: 10px; }
-
-  footer { border-top: 1px solid var(--line); padding: 28px 0 44px; font-size: 13px; color: var(--fg-3); }
-  .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; }
-  .footer-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
-  .footer-links a:hover { color: var(--fg); }
-
-  /* ============================================================
-     Responsive
-     ============================================================ */
-  @media (max-width: 1160px) {
-    .styles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .mb-m.opt { display: none; }
-  }
-  @media (max-width: 980px) {
-    .hero-grid { grid-template-columns: 1fr; gap: 28px; align-items: start; }
-    .features { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .install-grid, .gate { grid-template-columns: 1fr; }
-    .mb-m { display: none; }
-    .mb-date { display: none; }
-    .dock { display: none; }
-  }
-  @media (max-width: 760px) {
-    .wrap, .wrap-wide { padding: 0 16px; }
-    .nav-links { display: none; }
-    .hero { padding: 36px 0 24px; }
-    .try { padding: 16px 0 56px; }
-    .section { padding: 56px 0; }
-    .features { grid-template-columns: 1fr; }
-    .stage { height: 716px; border-radius: 16px; }
-    .notch, .dock, .ctrl-notch { display: none; }
-    .mb-batt { display: none; }
-    .toast { bottom: 18px; }
-    .styles { display: flex; overflow-x: auto; margin: 0 -16px; padding: 0 16px 6px; scroll-snap-type: x proximity; scrollbar-width: none; }
-    .styles::-webkit-scrollbar { display: none; }
-    .style-card { flex: 0 0 172px; scroll-snap-align: start; }
-    .win, .win[data-tab="sets"] { left: 8px !important; top: 40px !important; width: calc(100% - 16px); max-height: calc(100% - 52px); z-index: 40; }
-    .win-bar { cursor: default; }
-    .stage:has(.win.open) .popover { visibility: hidden; }
-    .sets { grid-template-columns: 1fr; }
-    .sets-side { border-right: 0; border-bottom: 1px solid var(--pop-line); flex-direction: row; flex-wrap: wrap; }
-    .set-row { flex: 1 1 46%; }
-    .sets-foot { display: none; }
-    .submenu { position: static; display: none; margin: 2px 0 4px 16px; padding: 0; border: 0; box-shadow: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; min-width: 0; }
-    .mi-wrap:hover > .submenu { display: none; }
-    .mi-wrap.open > .submenu { display: block; }
-    .sel-wrap { max-width: 58%; }
-    .rng input { width: 96px; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-    *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
-  }
+/* ============================================================
+   Page tokens
+   ============================================================ */
+:root {
+  --ink: #0a0a0c;
+  --ink-2: #111114;
+  --ink-3: #17171b;
+  --fg: #eceae6;
+  --fg-2: rgba(236, 234, 230, 0.62);
+  --fg-3: rgba(236, 234, 230, 0.38);
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.14);
+  --shu: #ff5d45;
+  --paper: #efece5;
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", system-ui, sans-serif;
+  --display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", system-ui, sans-serif;
+  --mincho: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "Songti SC", serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --wrap: min(1180px, 100% - 48px);
+  --wide: min(1400px, 100% - 40px);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; scroll-padding-top: 76px; }
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--fg);
+  font: 400 16px/1.55 var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+a { color: inherit; }
+img { display: block; max-width: 100%; }
+button { font: inherit; color: inherit; }
+h1, h2, h3, p { margin: 0; }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+.ico { width: 1em; height: 1em; flex: none; }
+.wrap { width: var(--wrap); margin-inline: auto; }
+.wide { width: var(--wide); margin-inline: auto; }
+:focus-visible { outline: 2px solid var(--shu); outline-offset: 2px; border-radius: 4px; }
+
+.hanko {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 6px;
+  background: var(--shu);
+  color: #fff;
+  font: 600 11px/1 var(--mincho);
+  writing-mode: vertical-rl;
+  letter-spacing: 0.06em;
+}
+
+/* ============================================================
+   Navigation
+   ============================================================ */
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 80;
+  background: rgba(10, 10, 12, 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--line);
+}
+.nav-in { height: 56px; display: flex; align-items: center; gap: 28px; }
+.brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.01em; text-decoration: none; }
+.brand img { width: 26px; height: 26px; }
+.brand i { font: 400 13px var(--mincho); color: var(--fg-3); }
+.nav-links { margin-left: auto; display: flex; gap: 26px; }
+.nav-links a { font-size: 14px; color: var(--fg-2); text-decoration: none; transition: color 0.15s; }
+.nav-links a:hover { color: var(--fg); }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 0;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.15s var(--ease), background 0.15s, box-shadow 0.15s;
+}
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--fg); color: #0a0a0c; }
+.btn-primary:hover { background: #fff; }
+.btn-quiet { background: rgba(255, 255, 255, 0.07); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.btn-quiet:hover { background: rgba(255, 255, 255, 0.11); }
+.btn-sm { height: 34px; padding: 0 14px; font-size: 13.5px; }
+
+/* ============================================================
+   Hero
+   ============================================================ */
+.hero { padding: 60px 0 52px; }
+.hero-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: end; }
+.hero h1 {
+  font: 600 clamp(46px, 6.5vw, 96px) / 0.98 var(--display);
+  letter-spacing: -0.036em;
+  word-spacing: 0.05em;
+}
+.hero h1 span { color: var(--fg-3); }
+.lede { font-size: clamp(16px, 1.25vw, 18.5px); line-height: 1.5; color: var(--fg-2); max-width: 44ch; }
+.lede b { color: var(--fg); font-weight: 500; }
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 26px; }
+.cmd {
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  max-width: 100%;
+  padding: 0 6px 0 18px;
+  gap: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font: 400 13px var(--mono);
+  color: var(--fg);
+}
+.cmd-text { display: flex; gap: 9px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.cmd-text span { overflow: hidden; text-overflow: ellipsis; }
+.cmd-text b { color: var(--shu); font-weight: 400; }
+.copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  font: 500 12.5px var(--font);
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.copy:hover { background: rgba(255, 255, 255, 0.14); color: var(--fg); }
+.copy.copied { color: #5fe08a; }
+.meta { margin-top: 18px; font-size: 13px; color: var(--fg-3); }
+.meta a { color: var(--fg-2); text-underline-offset: 3px; }
+.meta a:hover { color: var(--fg); }
+
+/* ============================================================
+   Live demo section
+   ============================================================ */
+.demo { padding-bottom: 96px; }
+.demo-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; margin-bottom: 18px; }
+.demo-head p { font-size: 14px; color: var(--fg-2); max-width: 52ch; }
+.demo-head p b { color: var(--fg); font-weight: 500; }
+.kicker { font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--fg-3); margin-bottom: 8px; display: block; }
+.tries { display: flex; flex-wrap: wrap; gap: 6px; }
+.try-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 13px 0 11px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+  color: var(--fg-2);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.try-chip:hover { background: rgba(255, 255, 255, 0.1); color: var(--fg); }
+.try-chip i { font: 500 10.5px var(--mono); color: var(--shu); font-style: normal; }
+
+/* ============================================================
+   Shared simulated-UI tokens (stage and feature specimens)
+   ============================================================ */
+.ui {
+  --t: 0.1;
+  --p-rgb: 32 32 35;
+  --p-fg: rgba(255, 255, 255, 0.92);
+  --p-2: rgba(235, 235, 245, 0.58);
+  --p-3: rgba(235, 235, 245, 0.3);
+  --p-line: rgba(255, 255, 255, 0.105);
+  --p-ring: rgba(255, 255, 255, 0.16);
+  --p-hover: rgba(255, 255, 255, 0.07);
+  --p-fill: rgba(255, 255, 255, 0.08);
+  --p-fill-h: rgba(255, 255, 255, 0.135);
+  --today: #ff614a;
+  --live: #30d158;
+  --soon: #ff9f0a;
+  --accent: #0a84ff;
+  --link: #419cff;
+  --tile-mix: 22%;
+  --w-bg: #29292b;
+  --w-bar: #323234;
+  --w-card: rgba(255, 255, 255, 0.045);
+  --w-card-line: rgba(255, 255, 255, 0.08);
+  --w-side: #222224;
+  --w-ctl: rgba(255, 255, 255, 0.1);
+  --menu-bg: rgba(42, 42, 45, 0.8);
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.25;
+}
+.ui[data-appearance="light"] {
+  --p-rgb: 251 251 249;
+  --p-fg: rgba(0, 0, 0, 0.88);
+  --p-2: rgba(0, 0, 0, 0.52);
+  --p-3: rgba(0, 0, 0, 0.27);
+  --p-line: rgba(0, 0, 0, 0.1);
+  --p-ring: rgba(0, 0, 0, 0.14);
+  --p-hover: rgba(0, 0, 0, 0.055);
+  --p-fill: rgba(0, 0, 0, 0.06);
+  --p-fill-h: rgba(0, 0, 0, 0.105);
+  --today: #e23e29;
+  --live: #28b84c;
+  --soon: #ee8600;
+  --accent: #007aff;
+  --link: #0068da;
+  --tile-mix: 15%;
+  --w-bg: #ececec;
+  --w-bar: #f4f4f4;
+  --w-card: #fff;
+  --w-card-line: rgba(0, 0, 0, 0.09);
+  --w-side: #e3e3e3;
+  --w-ctl: rgba(0, 0, 0, 0.07);
+  --menu-bg: rgba(246, 246, 246, 0.82);
+}
+.ui .c { --c: var(--cd); }
+.ui[data-appearance="light"] .c { --c: var(--cl); }
+
+/* ============================================================
+   Stage: simulated macOS desktop
+   ============================================================ */
+.stage {
+  position: relative;
+  height: clamp(660px, 60vw, 830px);
+  border-radius: 14px;
+  overflow: hidden;
+  isolation: isolate;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 50px 120px -40px rgba(0, 0, 0, 0.95);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: default;
+  color: #fff;
+  outline: none;
+}
+.wp { position: absolute; inset: 0; opacity: 0; transition: opacity 0.5s; z-index: -1; }
+.stage[data-wp="dusk"] .wp-dusk, .stage[data-wp="silk"] .wp-silk, .stage[data-wp="washi"] .wp-washi { opacity: 1; }
+.wp-dusk { background: #0c1a33 url("wallpapers/yotei-dusk.jpg") center 64% / cover; }
+.wp-silk { background: #1b2333 url("wallpapers/silk-waves.jpg") center / cover; }
+.wp-washi {
+  background:
+    radial-gradient(circle at 70% 60%, #f0492f 0, #f0492f min(92px, 9vw), transparent calc(min(92px, 9vw) + 1px)),
+    linear-gradient(180deg, #17171a, #0e0e10);
+}
+.stage[data-appearance="light"] .wp-washi {
+  background:
+    radial-gradient(circle at 70% 60%, #e8452c 0, #e8452c min(92px, 9vw), transparent calc(min(92px, 9vw) + 1px)),
+    linear-gradient(180deg, #f1eee7, #e5e0d5);
+}
+
+.menubar {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 12px;
+  background: rgba(16, 18, 28, 0.2);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  backdrop-filter: blur(24px) saturate(1.5);
+  color: rgba(255, 255, 255, 0.95);
+  z-index: 30;
+}
+.stage[data-wp="washi"][data-appearance="light"] .menubar { color: rgba(0, 0, 0, 0.86); background: rgba(255, 255, 255, 0.3); }
+.mb-left, .mb-right { display: flex; align-items: center; white-space: nowrap; }
+.mb-i { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 5px; }
+.mb-app { font-weight: 700; }
+.mb-apple { padding-right: 10px; font-size: 15px; }
+.apple-glyph { display: none; }
+.is-apple .apple-glyph { display: inline; }
+.is-apple .apple-alt { display: none; }
+.apple-alt { width: 11px; height: 12px; border-radius: 42% 42% 48% 48%; background: currentColor; }
+.mb-n, .mb-sys { padding: 0 7px; font-size: 14.5px; }
+.mb-n { opacity: 0.9; }
+.mb-batt .ico { width: 25px; height: 12px; }
+.mb-clock { gap: 7px; font-variant-numeric: tabular-nums; }
+.mb-share span { display: grid; place-items: center; width: 22px; height: 18px; border-radius: 5px; background: #7d6bff; color: #fff; font-size: 12px; }
+.stage[data-crowded="0"] .mb-n, .gone, .mb-left.squeezed .opt, .stage[data-notch="0"] .notch, [hidden] { display: none !important; }
+.notch {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 196px;
+  height: 30px;
+  transform: translateX(-50%);
+  background: #000;
+  border-radius: 0 0 10px 10px;
+}
+.notch i { position: absolute; left: 50%; top: 11px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: #16171c; box-shadow: inset 0 0 0 1px #23252d; }
+
+.yotei-item {
+  position: relative;
+  gap: 5px;
+  padding: 0 7px;
+  border: 0;
+  background: none;
+  cursor: default;
+  transition: background 0.12s;
+}
+.yotei-item:hover, .yotei-item.active { background: rgba(255, 255, 255, 0.2); }
+.stage[data-wp="washi"][data-appearance="light"] .yotei-item.active { background: rgba(0, 0, 0, 0.12); }
+.yotei-item.pulse::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 8px;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.75);
+  animation: pulse 1.9s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes pulse { 0% { opacity: 0.9; transform: scale(0.96); } 80%, 100% { opacity: 0; transform: scale(1.12); } }
+
+/* Ticker renders, shared by the menu bar, style cards and previews */
+.t-cal { width: 17px; height: 16px; flex: none; }
+.t-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--c); }
+.t-stack { display: flex; flex-direction: column; gap: 1.5px; line-height: 1; text-align: left; min-width: 0; }
+.t-stack b { font-size: 9.5px; font-weight: 600; max-width: 156px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-stack i { font-style: normal; font-size: 8.5px; font-weight: 500; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.t-cd { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.t-cd.dim { opacity: 0.78; }
+.t-inline { font-size: 13px; font-variant-numeric: tabular-nums; }
+.t-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 34%, transparent);
+  color: color-mix(in srgb, var(--c) 52%, #fff);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.t-wrap { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+
+/* ---------- Popover ---------- */
+.popover {
+  position: absolute;
+  top: 37px;
+  left: 0;
+  width: 320px;
+  height: min(740px, calc(100% - 47px));
+  z-index: 40;
+  color: var(--p-fg);
+  opacity: 0;
+  transform: translateY(-5px) scale(0.985);
+  transform-origin: var(--ax, 50%) 0;
+  pointer-events: none;
+  transition: opacity 0.14s, transform 0.2s var(--ease);
+}
+.popover.open { opacity: 1; transform: none; pointer-events: auto; }
+.pop-arrow {
+  position: absolute;
+  top: -7px;
+  left: var(--ax, 50%);
+  width: 18px;
+  height: 8px;
+  margin-left: -9px;
+  background: rgb(var(--p-rgb) / calc(1 - var(--t)));
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.pop-body {
+  position: absolute;
+  inset: 0;
+  border-radius: 13px;
+  overflow: hidden;
+  background: rgb(var(--p-rgb) / calc(1 - var(--t)));
+  -webkit-backdrop-filter: blur(44px) saturate(1.7);
+  backdrop-filter: blur(44px) saturate(1.7);
+  box-shadow: 0 0 0 0.5px var(--p-ring), 0 26px 70px -14px rgba(0, 0, 0, 0.6), 0 5px 16px rgba(0, 0, 0, 0.26);
+}
+.pop-view { position: absolute; inset: 0; display: flex; flex-direction: column; transition: transform 0.26s var(--ease), opacity 0.18s; }
+.pop-detail { transform: translateX(22px); opacity: 0; pointer-events: none; }
+.pop-body[data-view="detail"] .pop-main { transform: translateX(-22px); opacity: 0; pointer-events: none; }
+.pop-body[data-view="detail"] .pop-detail { transform: none; opacity: 1; pointer-events: auto; }
+.p-div { height: 1px; flex: none; background: var(--p-line); transform: scaleY(0.5); }
+
+.p-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--p-2);
+  font-size: 13px;
+  cursor: default;
+  transition: background 0.12s, color 0.12s;
+}
+.p-btn:hover { background: var(--p-fill); color: var(--p-fg); }
+
+.ph { display: flex; align-items: center; padding: 12px 9px 6px 14px; }
+.ph-title { flex: 1; display: flex; align-items: baseline; gap: 5px; font-size: 17px; letter-spacing: -0.02em; white-space: nowrap; }
+.ph-title b { font-weight: 600; }
+.ph-title span { color: var(--p-3); font-variant-numeric: tabular-nums; }
+.ph-nav { display: flex; align-items: center; gap: 2px; }
+.ph-today {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  margin-right: 4px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--p-fill);
+  color: var(--p-2);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: default;
+}
+.ph-today::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: var(--today); }
+.ph-today:hover { background: var(--p-fill-h); color: var(--p-fg); }
+
+.grid { padding: 0 10px 5px; }
+.wk-head { display: grid; grid-template-columns: repeat(7, 1fr); margin-bottom: 3px; }
+.wk-head span { height: 16px; display: grid; place-items: center; font-size: 9.5px; font-weight: 600; letter-spacing: 0.06em; color: var(--p-3); }
+.wk-head .is-today { color: var(--today); }
+.wk { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); height: 29.5px; }
+.wk.band::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 24px; border-radius: 12px; background: var(--p-hover); opacity: 0.85; }
+.day { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0; border: 0; background: none; cursor: default; }
+.day-n {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--p-fg);
+  transition: background 0.12s;
+}
+.day:hover .day-n { background: var(--p-fill); }
+.day.is-out .day-n { opacity: 0.3; }
+.day.is-sel .day-n { background: var(--p-fill-h); font-weight: 600; opacity: 1; }
+.day.is-today .day-n { color: var(--today); font-weight: 700; opacity: 1; }
+.day.is-today.is-sel .day-n { background: var(--today); color: #fff; }
+.day-dots { display: flex; gap: 2.5px; height: 3.5px; }
+.day-dots i { width: 3.5px; height: 3.5px; border-radius: 50%; background: var(--c); }
+
+.agenda { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 4px; }
+.agenda::-webkit-scrollbar { display: none; }
+.sec { padding: 0 8px 8px; }
+.sec-h {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 -8px;
+  padding: 9px 14px 5px;
+  background: rgb(var(--p-rgb) / 0.86);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  white-space: nowrap;
+}
+.sec-h b { font-size: 10px; font-weight: 700; letter-spacing: 0.07em; color: var(--p-2); }
+.sec-h.today b { color: var(--today); }
+.sec-h span { font-size: 10.5px; color: var(--p-2); }
+.sec-h::after { content: ""; flex: 1; height: 1px; background: var(--p-line); transform: scaleY(0.5); opacity: 0.8; }
+.sec-empty { margin: 2px 6px; padding: 16px 10px; border: 0.75px dashed var(--p-line); border-radius: 9px; text-align: center; font-size: 12px; color: var(--p-2); }
+
+.pills { display: flex; flex-wrap: wrap; gap: 5px; padding: 1px 6px 4px; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  max-width: 100%;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6.5px;
+  background: color-mix(in srgb, var(--c) 90%, transparent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: default;
+}
+.pill .ico { font-size: 10px; opacity: 0.9; }
+.pill:hover { background: var(--c); }
+.popover[data-cstyle="balanced"] .pill { background: color-mix(in srgb, var(--c) 62%, transparent); }
+.popover[data-cstyle="subtle"] .pill { background: color-mix(in srgb, var(--c) 26%, transparent); color: var(--p-fg); }
+
+.ev { display: flex; align-items: center; gap: 8px; margin-top: 1px; padding: 4px 6px; border-radius: 8px; cursor: default; transition: background 0.12s; }
+.ev:hover { background: var(--p-hover); }
+.ev.past { opacity: 0.45; }
+.ev.declined { opacity: 0.6; }
+.ev.declined .ev-title { text-decoration: line-through; text-decoration-color: var(--p-2); }
+.ev.live {
+  padding: 7px 6px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+  box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--c) 30%, transparent);
+}
+.ev.live:hover { background: color-mix(in srgb, var(--c) 17%, transparent); }
+.tile {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  align-self: flex-start;
+  margin-top: 1px;
+  border-radius: 6.5px;
+  background: color-mix(in srgb, var(--c) var(--tile-mix), transparent);
+  color: var(--c);
+  font-size: 12px;
+}
+.tile .dot { width: 7.5px; height: 7.5px; border-radius: 50%; background: var(--c); }
+.tile.box { background: none; }
+.tile.box::before { content: ""; width: 13.5px; height: 13.5px; border-radius: 4.5px; box-shadow: inset 0 0 0 1.6px var(--c); }
+.ev-main { flex: 1; min-width: 0; }
+.ev-title { font-size: 13px; font-weight: 500; line-height: 16px; color: var(--p-fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ev.live .ev-title { font-weight: 600; }
+.ev-meta { display: flex; align-items: center; gap: 5px; height: 15px; overflow: hidden; margin-top: 1.5px; font-size: 11px; color: var(--p-2); white-space: nowrap; }
+.ev-time { font-variant-numeric: tabular-nums; flex: none; }
+.ev-meta > .ico { font-size: 10.5px; color: var(--p-3); }
+.ev-state { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ev-state.now { color: var(--live); }
+.ev-state.now i { width: 5px; height: 5px; border-radius: 50%; background: var(--live); animation: breathe 2.2s ease-in-out infinite; }
+.ev-state.soon { color: var(--soon); }
+@keyframes breathe { 50% { opacity: 0.35; } }
+.ev-loc { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--p-3); }
+.ev-cal {
+  margin-left: auto;
+  flex: none;
+  max-width: 96px;
+  height: 15px;
+  padding: 0 6px;
+  border-radius: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--c) 24%, transparent);
+  color: color-mix(in srgb, var(--c) 70%, var(--p-fg));
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 15px;
+  display: none;
+}
+.popover[data-calname="hover"] .ev:hover .ev-cal { display: block; }
+.popover[data-calname="always"] .ev-cal { display: block; background: none; padding: 0; color: var(--p-3); font-size: 10px; font-weight: 500; }
+.popover[data-calname="always"] .ev:hover .ev-cal { background: color-mix(in srgb, var(--c) 24%, transparent); padding: 0 6px; color: color-mix(in srgb, var(--c) 70%, var(--p-fg)); font-size: 9.5px; font-weight: 600; }
+.ev-prog { height: 2.5px; margin-top: 5px; border-radius: 2px; background: var(--p-fill-h); overflow: hidden; }
+.ev-prog i { display: block; height: 100%; border-radius: 2px; background: var(--c); transition: width 0.4s var(--ease); }
+.ev-join { flex: none; display: none; }
+.ev.live .ev-join, .ev:hover .ev-join { display: block; }
+.join {
+  height: 22px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: default;
+}
+.join:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); }
+.join.live { background: var(--live); color: #fff; }
+.join.live:hover { filter: brightness(0.93); }
+
+.pf { position: relative; display: flex; align-items: center; justify-content: space-between; height: 38px; flex: none; padding: 0 8px; }
+.pf .p-btn { width: 26px; height: 26px; font-size: 14px; }
+.pf-gap { width: 26px; }
+.set-pill {
+  position: absolute;
+  left: 50%;
+  top: 7px;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  max-width: 190px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--p-fill);
+  box-shadow: inset 0 0 0 0.5px var(--p-line);
+  color: var(--p-fg);
+  font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+.set-pill:hover { background: var(--p-fill-h); }
+.set-pill .ico { font-size: 10px; color: var(--p-3); }
+.dots { display: inline-flex; gap: 3px; }
+.dots i { width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--c); }
+
+/* ---------- Event detail ---------- */
+.dh { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px 8px 9px; flex: none; }
+.dh .p-btn { width: 26px; height: 26px; font-size: 14px; }
+.d-chip { display: inline-flex; align-items: center; gap: 5px; height: 22px; max-width: 200px; padding: 0 9px; border-radius: 11px; background: var(--p-fill); font-size: 11px; font-weight: 500; color: var(--p-2); white-space: nowrap; overflow: hidden; }
+.d-chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
+.d-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 14px 14px; scrollbar-width: none; -webkit-user-select: text; user-select: text; }
+.d-scroll::-webkit-scrollbar { display: none; }
+.d-hero { display: flex; gap: 11px; padding-bottom: 14px; }
+.d-hero > i { width: 3.5px; flex: none; border-radius: 2px; background: var(--c); }
+.d-title { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.2; margin: 1px 0 5px; }
+.d-when { font-size: 12.5px; line-height: 1.45; color: var(--p-2); font-variant-numeric: tabular-nums; }
+.d-row { display: flex; gap: 10px; padding: 11px 0; border-top: 0.5px solid var(--p-line); font-size: 12.5px; }
+.d-row > .ico { margin-top: 1px; font-size: 14px; color: var(--p-3); }
+.d-row > div { flex: 1; min-width: 0; }
+.d-row b { font-weight: 500; }
+.d-link { display: block; margin-top: 1.5px; font-size: 11px; color: var(--link); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.d-people { display: grid; gap: 7px; margin-top: 8px; }
+.d-person { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+.d-person > i { display: grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 50%; background: var(--p-fill); font: 600 9px var(--font); color: var(--p-2); }
+.d-person span { flex: 1; min-width: 0; }
+.d-person small { display: block; font-size: 10.5px; color: var(--p-3); }
+.d-person em { font-style: normal; font-size: 9.5px; font-weight: 500; margin-left: 4px; padding: 1px 5px; border-radius: 7px; background: var(--p-fill); color: var(--p-2); }
+.d-person .ico { font-size: 14px; }
+.d-person .ico.ok { color: var(--live); }
+.d-person .ico.maybe { color: var(--soon); }
+.d-person .ico.none { color: var(--p-3); }
+.d-notes { white-space: pre-wrap; font-size: 12px; line-height: 1.5; opacity: 0.88; }
+.df { display: flex; gap: 8px; padding: 10px 12px; flex: none; }
+.d-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--p-fill);
+  color: var(--p-fg);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: default;
+}
+.d-btn:hover { background: var(--p-fill-h); }
+.d-btn.primary { background: var(--accent); color: #fff; font-weight: 600; }
+.d-btn.primary:hover { filter: brightness(1.08); }
+
+/* ---------- Native menus ---------- */
+.menu-layer { position: absolute; inset: 0; z-index: 60; pointer-events: none; }
+.menu {
+  position: absolute;
+  min-width: 232px;
+  padding: 5px;
+  border-radius: 9px;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: blur(36px) saturate(1.8);
+  backdrop-filter: blur(36px) saturate(1.8);
+  box-shadow: 0 0 0 0.5px var(--p-ring), 0 16px 44px rgba(0, 0, 0, 0.42);
+  color: var(--p-fg);
+  pointer-events: auto;
+  animation: menu-in 0.12s ease-out;
+}
+@keyframes menu-in { from { opacity: 0; transform: translateY(-3px); } }
+.menu-item { display: flex; align-items: center; gap: 4px; width: 100%; height: 24px; padding: 0 9px 0 5px; border: 0; border-radius: 5px; background: none; font-size: 13px; text-align: left; cursor: default; }
+.menu-item:hover:not(:disabled) { background: var(--accent); color: #fff; }
+.menu-item:disabled { opacity: 0.4; }
+.mi-check { width: 15px; font-size: 11px; display: grid; place-items: center; }
+.mi-label { flex: 1; white-space: nowrap; }
+.mi-key { opacity: 0.5; font-size: 12.5px; margin-left: 18px; }
+.menu-sep { height: 1px; margin: 5px 9px; background: var(--p-line); }
+
+/* ---------- Settings window ---------- */
+.win {
+  position: absolute;
+  left: 36px;
+  top: 70px;
+  width: 480px;
+  max-height: calc(100% - 152px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--w-bg);
+  color: var(--p-fg);
+  box-shadow: 0 0 0 0.5px var(--p-ring), 0 30px 80px -10px rgba(0, 0, 0, 0.6), 0 6px 18px rgba(0, 0, 0, 0.25);
+  z-index: 20;
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+  transition: opacity 0.16s, transform 0.2s var(--ease), width 0.22s var(--ease);
+}
+.win.open { opacity: 1; transform: none; pointer-events: auto; }
+.win[data-tab="sets"] { width: 680px; }
+.win-bar { position: relative; flex: none; padding: 9px 12px 7px; background: var(--w-bar); border-bottom: 0.5px solid var(--p-line); text-align: center; }
+.lights { position: absolute; left: 13px; top: 13px; display: flex; gap: 8px; }
+.lights > * { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; }
+.l-r { background: #ff5f57; cursor: default; }
+.l-y { background: #febc2e; }
+.l-g { background: var(--w-ctl); }
+.win-title { font-size: 13px; font-weight: 700; margin-bottom: 7px; }
+.tabs { display: inline-flex; gap: 2px; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 62px; padding: 5px 9px 4px; border: 0; border-radius: 7px; background: none; color: var(--p-2); font-size: 11px; cursor: default; }
+.tab .ico { font-size: 20px; }
+.tab:hover { background: var(--p-hover); }
+.tab[aria-selected="true"] { background: var(--p-fill); color: var(--accent); }
+.win-body { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+
+.pane { padding: 16px 20px 20px; }
+.fsec { margin: 20px 0 8px 10px; font-size: 13px; font-weight: 700; }
+.fsec:first-child { margin-top: 2px; }
+.fg { border-radius: 9px; background: var(--w-card); box-shadow: inset 0 0 0 0.5px var(--w-card-line); }
+.fr { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 38px; padding: 6px 10px; }
+.fr + .fr { box-shadow: inset 0 0.5px 0 var(--p-line); }
+.fr > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
+.fnote { margin: 8px 2px 0; font-size: 11px; line-height: 1.5; color: var(--p-2); }
+.fnote i { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: var(--live); }
+.fnote i.hot { background: var(--soon); }
+.sel-wrap { position: relative; display: inline-flex; align-items: center; }
+.sel {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 22px;
+  padding: 0 26px 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--p-fg);
+  font: inherit;
+  text-align: right;
+  cursor: default;
+}
+.sel-wrap .ico { position: absolute; right: 2px; top: 3px; width: 16px; height: 16px; padding: 2px; border-radius: 4.5px; background: var(--w-ctl); pointer-events: none; }
+.sw { position: relative; width: 26px; height: 15px; padding: 0; border: 0; border-radius: 8px; background: var(--w-ctl); cursor: default; transition: background 0.16s; flex: none; }
+.sw::after { content: ""; position: absolute; left: 1px; top: 1px; width: 13px; height: 13px; border-radius: 50%; background: #fff; box-shadow: 0 0.5px 2px rgba(0, 0, 0, 0.35); transition: transform 0.16s var(--ease); }
+.sw[aria-checked="true"] { background: var(--accent); }
+.sw[aria-checked="true"]::after { transform: translateX(11px); }
+.segc { display: inline-flex; padding: 1px; border-radius: 6.5px; background: var(--w-ctl); }
+.segc button { min-width: 70px; height: 20px; padding: 0 9px; border: 0; border-radius: 5.5px; background: none; color: var(--p-fg); font-size: 12.5px; cursor: default; }
+.segc button[aria-pressed="true"] { background: var(--seg-on, rgba(255, 255, 255, 0.22)); box-shadow: 0 0.5px 1.5px rgba(0, 0, 0, 0.22); font-weight: 500; }
+.ui[data-appearance="light"] .segc button[aria-pressed="true"] { --seg-on: #fff; }
+.rng { display: inline-flex; align-items: center; gap: 10px; }
+.rng input { width: 140px; accent-color: var(--accent); }
+.rng output { min-width: 52px; text-align: right; color: var(--p-2); font-variant-numeric: tabular-nums; }
+.cb { display: inline-grid; place-items: center; width: 14px; height: 14px; padding: 0; border: 0; border-radius: 3.5px; background: var(--w-ctl); box-shadow: inset 0 0 0 0.5px var(--p-line); color: transparent; font-size: 10px; cursor: default; flex: none; }
+.cb[aria-checked="true"] { background: var(--accent); box-shadow: none; color: #fff; }
+.cb:disabled { opacity: 0.55; }
+.w-btn { height: 22px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--w-ctl); color: var(--p-fg); font-size: 13px; cursor: default; }
+.w-btn:hover { filter: brightness(1.15); }
+
+.prev { padding: 8px; border-radius: 10px; background: var(--w-card); box-shadow: inset 0 0 0 0.5px var(--w-card-line); }
+.prev-desk { position: relative; height: 92px; border-radius: 9px; overflow: hidden; background: #0c1a33 url("wallpapers/yotei-dusk.jpg") center 70% / 150% auto; box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
+.prev-bar { display: flex; align-items: center; gap: 11px; height: 26px; padding: 0 12px; background: rgba(0, 0, 0, 0.2); color: rgba(255, 255, 255, 0.94); font-size: 11.5px; white-space: nowrap; }
+.prev-bar b { font-weight: 600; }
+.prev-bar .t-wrap { margin-left: auto; }
+.prev-bar > .ico { font-size: 13px; }
+.prev-bar > .ico.batt { width: 22px; height: 11px; }
+.prev-foot { display: flex; align-items: center; justify-content: space-between; margin: 8px 2px 0; font-size: 11px; color: var(--p-2); }
+.prev-foot label { display: inline-flex; align-items: center; gap: 6px; }
+
+.sets { display: grid; grid-template-columns: 204px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 452px; }
+.sets-side { display: flex; flex-direction: column; padding: 10px; background: var(--w-side); border-right: 0.5px solid var(--p-line); }
+.set-row { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 8px; border: 0; border-radius: 7px; background: none; color: var(--p-fg); font-size: 13px; text-align: left; cursor: default; }
+.set-row > span:not(.stack) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.set-row small { font-size: 10.5px; color: var(--p-3); }
+.set-row[aria-selected="true"] { background: var(--p-fill-h); }
+.stack { display: inline-flex; width: 18px; flex: none; }
+.stack i { width: 7.5px; height: 7.5px; margin-right: -2.5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 1px var(--w-side); }
+.sets-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.sets-top { padding: 14px 28px 11px; border-bottom: 0.5px solid var(--p-line); }
+.sets-top h3 { font-size: 17px; font-weight: 600; letter-spacing: -0.015em; }
+.sets-top p { margin-top: 3px; font-size: 11px; color: var(--p-2); }
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 62px 72px 54px; gap: 6px; align-items: center; }
+.cols-h { height: 26px; padding: 0 28px; border-bottom: 0.5px solid var(--p-line); font-size: 10px; font-weight: 700; letter-spacing: 0.07em; color: var(--p-3); text-align: center; flex: none; }
+.cols-h span:first-child { text-align: left; }
+.sets-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 14px; scrollbar-width: thin; }
+.acct-h { display: flex; align-items: center; gap: 6px; margin: 12px 0 6px; padding: 0 5px 0 9px; font-size: 12px; font-weight: 600; color: var(--p-2); }
+.acct-h .ico { font-size: 13px; }
+.acct-h span { flex: 1; }
+.acct-h button { height: 18px; padding: 0 7px; border: 0; border-radius: 9px; background: none; color: var(--p-2); font-size: 11px; font-weight: 500; cursor: default; }
+.acct-h button:hover { background: var(--p-fill); color: var(--p-fg); }
+.cal-row { min-height: 34px; padding: 0 12px; }
+.cal-row + .cal-row { box-shadow: inset 0 0.5px 0 var(--p-line); }
+.cal-row:hover { background: var(--p-hover); }
+.cal-row > span:first-child { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.cal-row > span:first-child i { width: 9px; height: 9px; flex: none; border-radius: 50%; background: var(--c); }
+.cal-row.off > span:first-child { color: var(--p-2); }
+.cal-row.off > span:first-child i { opacity: 0.4; }
+.cal-row > span { display: grid; place-items: center; }
+.cal-row > span:first-child { justify-content: flex-start; }
+.dash { width: 8px; height: 1.5px; border-radius: 1px; background: var(--p-3); }
+.icn { display: inline-grid; place-items: center; width: 30px; height: 22px; border-radius: 6.5px; color: var(--p-3); font-size: 13px; }
+.icn.tint { background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
+.sets-hint { display: flex; align-items: center; gap: 6px; height: 28px; flex: none; padding: 0 12px; border-top: 0.5px solid var(--p-line); font-size: 11px; color: var(--p-2); }
+.kc { display: inline-flex; align-items: center; height: 17px; padding: 0 5px; border-radius: 4.5px; background: var(--p-fill); box-shadow: inset 0 0 0 0.5px var(--p-line); font-size: 10.5px; font-weight: 500; }
+
+/* ---------- Dock, notes, toast ---------- */
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 10px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 5px;
+  border-radius: 19px;
+  background: rgba(255, 255, 255, 0.14);
+  -webkit-backdrop-filter: blur(26px) saturate(1.5);
+  backdrop-filter: blur(26px) saturate(1.5);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.22), 0 12px 30px rgba(0, 0, 0, 0.3);
+  z-index: 10;
+}
+.dock-item { position: relative; display: block; padding: 0 0 5px; border: 0; background: none; text-decoration: none; cursor: pointer; }
+.dock-tile { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 11.5px; font-size: 22px; color: #fff; transition: transform 0.2s var(--ease); }
+.dock-item:hover .dock-tile { transform: translateY(-5px) scale(1.07); }
+.dock-tile.dl { background: linear-gradient(180deg, #3c9bff, #0a6cf0); }
+.dock-tile.gh { background: linear-gradient(180deg, #2e2f34, #17181c); }
+.dock-dot { position: absolute; left: 50%; bottom: 0; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); opacity: 0; }
+.dock-item.running .dock-dot { opacity: 1; }
+.dock-sep { width: 1px; height: 40px; margin: 0 3px 9px; background: rgba(255, 255, 255, 0.22); }
+.dock-tip {
+  position: absolute;
+  left: 50%;
+  bottom: 64px;
+  transform: translateX(-50%);
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(34, 34, 37, 0.92);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18);
+  font-size: 12px;
+  color: #fff;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+.dock-item:hover .dock-tip { opacity: 1; }
+
+.note {
+  position: absolute;
+  right: 14px;
+  top: 44px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  width: 330px;
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: rgba(40, 40, 43, 0.8);
+  -webkit-backdrop-filter: blur(30px);
+  backdrop-filter: blur(30px);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 16px 40px rgba(0, 0, 0, 0.4);
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+  z-index: 45;
+}
+.note img { width: 34px; height: 34px; }
+.note b { display: block; color: #fff; font-size: 13px; }
+.note button { margin-left: auto; height: 24px; padding: 0 11px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, 0.16); color: #fff; font-size: 12px; cursor: pointer; }
+
+.toast {
+  position: absolute;
+  left: 50%;
+  bottom: 86px;
+  max-width: min(520px, calc(100% - 32px));
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: rgba(24, 24, 27, 0.86);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.18), 0 12px 30px rgba(0, 0, 0, 0.4);
+  font-size: 12.5px;
+  color: #fff;
+  text-align: center;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.25s var(--ease);
+  z-index: 70;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.share-frame { position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px #7d6bff; opacity: 0; pointer-events: none; transition: opacity 0.25s; z-index: 75; }
+.stage.sharing .share-frame { opacity: 1; }
+
+/* ============================================================
+   Deck: ticker styles and demo controls
+   ============================================================ */
+.deck { margin-top: 14px; padding: 18px 18px 16px; border-radius: 14px; background: var(--ink-2); box-shadow: inset 0 0 0 1px var(--line); }
+.deck-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.deck-top .kicker { margin: 0; }
+.meter { font-size: 13px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+.meter b { color: var(--fg); font-weight: 600; }
+.meter .ok { color: #5fe08a; }
+.meter .warn { color: #ffb14a; }
+.styles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.style-card {
+  display: grid;
+  align-content: start;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ink-3);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: box-shadow 0.15s, background 0.15s;
+}
+.style-card:hover { background: #1c1c21; }
+.style-card[aria-checked="true"] { box-shadow: inset 0 0 0 1.5px var(--fg); }
+.card-bar { display: flex; align-items: center; height: 38px; padding: 0 11px; overflow: hidden; background: #0c1a33 url("wallpapers/yotei-dusk.jpg") 30% 12% / 520px auto; color: #fff; font-family: var(--font); font-size: 13px; line-height: 1.25; }
+.card-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 10px 11px 0; font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+.card-name small { font: 400 11px var(--mono); color: var(--fg-3); white-space: nowrap; }
+.card-desc { padding: 3px 11px 11px; font-size: 12px; line-height: 1.4; color: var(--fg-3); }
+.ctrls { display: flex; flex-wrap: wrap; gap: 14px 26px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ctrl { display: grid; gap: 7px; }
+.ctrl > span { font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg-3); }
+.seg { display: inline-flex; padding: 2px; border-radius: 9px; background: rgba(255, 255, 255, 0.05); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 7px; background: none; font-size: 13px; color: var(--fg-2); white-space: nowrap; cursor: pointer; }
+.seg button small { margin-left: 6px; font: 400 11px var(--mono); color: var(--fg-3); }
+.seg button:hover { color: var(--fg); }
+.seg button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); color: var(--fg); }
+.swatches { display: flex; gap: 7px; height: 32px; align-items: center; }
+.swatch { width: 44px; height: 28px; padding: 0; border: 0; border-radius: 7px; background-size: cover; background-position: center; box-shadow: inset 0 0 0 1px var(--line-2); cursor: pointer; }
+.swatch[aria-pressed="true"] { box-shadow: 0 0 0 1.5px var(--ink-2), 0 0 0 3px var(--fg); }
+.swatch.dusk { background-image: url("wallpapers/yotei-dusk.jpg"); }
+.swatch.silk { background-image: url("wallpapers/silk-waves.jpg"); }
+.swatch.washi { background: radial-gradient(circle at 66% 58%, #f0492f 0 6px, transparent 6.5px), #ece8df; }
+
+/* ============================================================
+   Editorial sections
+   ============================================================ */
+.section { padding: 104px 0; border-top: 1px solid var(--line); }
+.section-head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: end; margin-bottom: 56px; }
+.section-head h2 { font: 600 clamp(32px, 4vw, 56px) / 1.04 var(--display); letter-spacing: -0.032em; word-spacing: 0.04em; text-wrap: balance; }
+.section-head h2 span { display: block; color: var(--fg-3); text-wrap: balance; }
+.section-head p { font-size: 16px; color: var(--fg-2); max-width: 46ch; }
+
+.rows { border-top: 1px solid var(--line); }
+.row { display: grid; grid-template-columns: 64px minmax(0, 1fr) minmax(0, 420px); gap: 28px 40px; align-items: center; padding: 40px 0; border-bottom: 1px solid var(--line); }
+.row-n { align-self: start; padding-top: 7px; font: 400 12px var(--mono); color: var(--fg-3); }
+.row h3 { font: 600 clamp(22px, 2.1vw, 28px) / 1.15 var(--display); letter-spacing: -0.02em; text-wrap: balance; margin-bottom: 10px; }
+.row p { font-size: 15.5px; line-height: 1.6; color: var(--fg-2); max-width: 50ch; }
+.row p b { color: var(--fg); font-weight: 500; }
+kbd { display: inline-block; min-width: 22px; padding: 1px 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); box-shadow: inset 0 0 0 1px var(--line-2), 0 1px 0 rgba(255, 255, 255, 0.06); font: 500 12px var(--font); color: var(--fg); text-align: center; white-space: nowrap; }
+
+.spec { justify-self: end; width: 100%; border-radius: 13px; background: #0c1a33 url("wallpapers/yotei-dusk.jpg") center 40% / cover; box-shadow: inset 0 0 0 1px var(--line-2); padding: 22px; color: #fff; -webkit-user-select: none; user-select: none; }
+.spec-surface { border-radius: 11px; background: rgb(var(--p-rgb) / 0.9); -webkit-backdrop-filter: blur(30px) saturate(1.6); backdrop-filter: blur(30px) saturate(1.6); box-shadow: 0 0 0 0.5px var(--p-ring), 0 18px 40px -12px rgba(0, 0, 0, 0.55); color: var(--p-fg); padding: 6px; }
+.spec-bars { display: grid; gap: 8px; }
+.spec-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 30px; padding: 0 12px; border-radius: 8px; background: rgba(12, 14, 24, 0.34); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14); }
+.spec-bar > small { font: 400 11px var(--mono); color: rgba(255, 255, 255, 0.5); white-space: nowrap; }
+.spec-menu { display: grid; gap: 1px; padding: 5px; }
+.spec-menu div { display: flex; align-items: center; gap: 7px; height: 26px; padding: 0 9px 0 7px; border-radius: 6px; font-size: 13px; }
+.spec-menu div.on { background: var(--accent); color: #fff; }
+.spec-menu div span { flex: 1; }
+.spec-menu small { opacity: 0.55; font-size: 12.5px; }
+.spec-table .cols { grid-template-columns: minmax(0, 1fr) 62px 72px 44px; }
+.spec-table .cols-h { padding: 0 12px; }
+.spec-table .cal-row { padding: 0 12px; min-height: 32px; }
+.spec .ev { margin: 0; }
+.spec .ev-join { display: block; }
+
+.split { display: grid; grid-template-columns: 1fr 1fr; border-radius: 16px; overflow: hidden; box-shadow: inset 0 0 0 1px var(--line); }
+.split figure { margin: 0; padding: 48px 24px 60px; display: grid; justify-items: center; align-content: start; gap: 28px; }
+.split .dark { background: #101013; }
+.split .light { background: var(--paper); color: #17171a; }
+.split figcaption { font: 500 11px var(--mono); letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.55; }
+.split img { width: 300px; height: auto; border-radius: 13px; box-shadow: 0 0 0 0.5px rgba(128, 128, 128, 0.4), 0 30px 70px -20px rgba(0, 0, 0, 0.55); }
+.shots { display: grid; grid-template-columns: 680fr 480fr; gap: 14px; margin-top: 14px; align-items: start; }
+.shots figure { position: relative; margin: 0; padding: 28px; border-radius: 16px; background: #101013; box-shadow: inset 0 0 0 1px var(--line); height: 508px; overflow: hidden; }
+.shots figure::after { content: ""; position: absolute; inset: auto 1px 1px 1px; height: 96px; border-radius: 0 0 15px 15px; background: linear-gradient(transparent, #101013 82%); pointer-events: none; }
+.shots img { width: 100%; height: auto; border-radius: 10px; box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 24px 60px -16px rgba(0, 0, 0, 0.7); }
+
+.keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 56px; border-top: 1px solid var(--line); }
+.keys div { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 0; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--fg-2); }
+.keys span { display: inline-flex; gap: 5px; align-items: center; color: var(--fg-3); font-size: 13px; }
+
+/* ---------- Install ---------- */
+.install { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.install h2 { font: 600 clamp(36px, 4.6vw, 68px) / 1.02 var(--display); letter-spacing: -0.034em; word-spacing: 0.04em; }
+.install h2 span { color: var(--fg-3); }
+.install-sub { margin-top: 18px; font-size: 16px; color: var(--fg-2); max-width: 44ch; }
+.install-box { display: grid; gap: 12px; }
+.install-box .cmd { width: 100%; height: 54px; padding: 0 8px 0 22px; justify-content: space-between; border-radius: 14px; font-size: 14px; }
+.install-box .copy { height: 38px; border-radius: 10px; }
+.install-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.install-row .btn { flex: 1; border-radius: 14px; height: 54px; }
+.gate { margin-top: 6px; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; color: var(--fg-2); }
+.gate summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 15px 18px; cursor: pointer; list-style: none; color: var(--fg); font-weight: 500; }
+.gate summary::-webkit-details-marker { display: none; }
+.gate summary::after { content: "+"; font: 300 20px/1 var(--font); color: var(--fg-3); }
+.gate[open] summary::after { content: "–"; }
+.gate-body { padding: 0 18px 18px; display: grid; gap: 12px; }
+.gate ol { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.gate b { color: var(--fg); font-weight: 500; }
+.gate .cmd { height: 42px; border-radius: 10px; justify-content: space-between; }
+.gate .copy { border-radius: 7px; height: 30px; }
+
+footer { border-top: 1px solid var(--line); padding: 34px 0 44px; font-size: 13.5px; color: var(--fg-3); }
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.foot-brand { display: flex; align-items: center; gap: 12px; }
+.foot-links { display: flex; gap: 22px; }
+.foot-links a { color: var(--fg-2); text-decoration: none; }
+.foot-links a:hover { color: var(--fg); }
+
+/* ---------- Motion ---------- */
+.js .reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.7s var(--ease), transform 0.7s var(--ease); }
+.js .reveal.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .js .reveal { opacity: 1; transform: none; }
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1180px) {
+  .styles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .row { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 360px); }
+}
+@media (max-width: 920px) {
+  .hero { padding: 52px 0 40px; }
+  .hero-grid, .section-head, .install { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .row { grid-template-columns: 36px minmax(0, 1fr); }
+  .row .spec { grid-column: 2; justify-self: start; max-width: 440px; }
+  .section { padding: 76px 0; }
+  .section-head { margin-bottom: 38px; }
+  .shots { grid-template-columns: 1fr; }
+  .shots figure { height: auto; }
+  .win[data-tab="sets"] { width: min(680px, calc(100% - 24px)); }
+}
+@media (max-width: 760px) {
+  :root { --wrap: calc(100% - 36px); --wide: calc(100% - 20px); }
+  .nav-links { display: none; }
+  .nav-in .btn { margin-left: auto; }
+  .stage { height: 700px; border-radius: 12px; }
+  .mb-m, .mb-date, .ctrl-notch, .notch, .dock-sep, .dock-item:not(#dock-yotei) { display: none !important; }
+  .win { left: 8px !important; top: 40px !important; width: calc(100% - 16px) !important; max-height: calc(100% - 120px); }
+  .sets { grid-template-columns: 1fr; grid-template-rows: none; height: auto; }
+  .sets-side { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 0.5px solid var(--p-line); }
+  .set-row small, .set-row .stack { display: none; }
+  .cols { grid-template-columns: minmax(0, 1fr) 54px 60px 34px; }
+  .sets-top, .cols-h { padding-inline: 20px; }
+  .sets-scroll { padding-inline: 8px; }
+  .rng input { width: 96px; }
+  .styles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .split { grid-template-columns: 1fr; }
+  .split figure { padding: 40px 16px 48px; }
+  .split img { width: 280px; }
+  .keys { grid-template-columns: 1fr; }
+  .row { grid-template-columns: 26px minmax(0, 1fr); gap: 20px 12px; padding: 30px 0; }
+  .spec { padding: 14px; }
+  .spec-table .cols { grid-template-columns: minmax(0, 1fr) 46px 54px 32px; }
+  .spec-table .cols-h { font-size: 8.5px; letter-spacing: 0.04em; }
+  .cmd { width: 100%; justify-content: space-between; }
+  .seg { flex-wrap: wrap; }
+  .seg button small { display: none; }
+  .shots figure { padding: 12px; }
+  .cta .btn { width: 100%; }
+  .note { left: 10px; right: 10px; width: auto; }
+}
+@media (max-width: 480px) {
+  .cmd, .install-box .cmd { padding-left: 14px; gap: 8px; font-size: 11px; }
+  .cmd-text { gap: 7px; }
+  .copy span { display: none; }
+}
+/* ---------- Facts list ---------- */
+.facts { margin: 0; justify-self: end; width: 100%; border-top: 1px solid var(--line); }
+.facts div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.facts dt { padding-top: 2px; font: 500 10.5px var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--fg-3); }
+.facts dd { margin: 0; color: var(--fg-2); }
+@media (max-width: 920px) { .row .facts { grid-column: 2; justify-self: start; max-width: 440px; } }
 </style>
 </head>
 <body>
@@ -1256,80 +1147,73 @@
   <symbol id="i-copy" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><rect x="5.4" y="5.4" width="8.2" height="8.2" rx="1.8"/><path d="M10.6 5.4V4.2c0-1-.8-1.8-1.8-1.8H4.2c-1 0-1.8.8-1.8 1.8v4.6c0 1 .8 1.8 1.8 1.8h1.2"/></g></symbol>
   <symbol id="i-arrow-down" viewBox="0 0 16 16"><path d="M8 3v10m0 0L4 9m4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-github" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8a8 8 0 005.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.5 7.5 0 014 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
+  <symbol id="i-gift" viewBox="0 0 16 16"><g fill="currentColor"><rect x="1.8" y="4.8" width="12.4" height="2.9" rx=".9"/><path d="M2.8 8.7h4.5v5.1H4.2c-.8 0-1.4-.6-1.4-1.4zM8.7 8.7h4.5v3.7c0 .8-.6 1.4-1.4 1.4H8.7z"/></g><path d="M8 4.6C6.9 2 4.2 2.1 4.4 3.6c.1 1 2 1.1 3.6 1zm0 0c1.1-2.6 3.8-2.5 3.6-1-.1 1-2 1.1-3.6 1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M1.5 8S4 3.6 8 3.6 14.5 8 14.5 8 12 12.4 8 12.4 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2.1"/></g></symbol>
+  <symbol id="i-eye-slash" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"><path d="M1.5 8S4 3.6 8 3.6 14.5 8 14.5 8 12 12.4 8 12.4 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2.1"/><path d="M2.8 2.4l10.4 11.2"/></g></symbol>
+  <symbol id="i-pending" viewBox="0 0 16 16"><circle cx="8" cy="8" r="5.7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2.3" stroke-linecap="round"/></symbol>
 </svg>
 
 <header class="nav">
-  <div class="wrap nav-inner">
+  <div class="wide nav-in">
     <a class="brand" href="#top" aria-label="Yotei home">
-      <img src="screenshots/app-icon.png" alt="" width="28" height="28" />
-      <span>Yotei<span class="brand-jp">予定</span></span>
+      <img src="screenshots/app-icon.png" alt="" width="26" height="26" />
+      <span>Yotei</span><i lang="ja">予定</i>
     </a>
     <nav class="nav-links" aria-label="Sections">
-      <a href="#try">Try it live</a>
+      <a href="#demo">Live demo</a>
       <a href="#features">Features</a>
       <a href="#install">Install</a>
       <a href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">GitHub</a>
     </nav>
-    <a class="btn btn-ghost btn-sm" id="nav-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">
-      <svg class="ico"><use href="#i-download"/></svg>Download
-    </a>
+    <a class="btn btn-primary btn-sm" id="nav-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">Download</a>
   </div>
 </header>
 
 <main id="top">
   <section class="hero">
-    <div class="wrap hero-grid">
-      <div>
-        <div class="eyebrow"><i></i><span id="version-badge">v0.1.2 · Free and open source · macOS 15+</span></div>
-        <h1>Your next meeting, <em>in the menu bar.</em></h1>
-        <p class="hero-sub">
-          Yotei (予定, “schedule”) is a lightweight native Swift 6 calendar for the macOS menu bar, with
-          <strong>Calendar Sets</strong>, <strong>six compact ticker styles</strong> and
-          <strong>screen-sharing privacy</strong>. No account, no telemetry, no subscription.
-        </p>
-      </div>
-
-      <div class="install-card">
-        <div class="row">
-          <a class="btn btn-primary" id="hero-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">
-            <svg class="ico"><use href="#i-download"/></svg><span id="download-label">Download for macOS</span>
-          </a>
-          <a class="btn btn-ghost" href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">
-            <svg class="ico"><use href="#i-github"/></svg>Star on GitHub
-          </a>
+    <div class="wide">
+      <div class="hero-grid">
+        <h1>Your next meeting,<br /><span>in the menu bar.</span></h1>
+        <div>
+          <p class="lede">
+            A native macOS menu bar calendar. Switch <b>Calendar Sets</b> with one key, keep a
+            <b>two-line ticker</b> beside the notch, and let event titles
+            <b>disappear when you share your screen</b>.
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" id="hero-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest">
+              <svg class="ico"><use href="#i-download"/></svg><span id="download-label">Download for macOS</span>
+            </a>
+            <div class="cmd">
+              <div class="cmd-text"><b>$</b><span>brew install --cask abouleinein/tap/yotei</span></div>
+              <button class="copy" type="button" data-copy="brew install --cask abouleinein/tap/yotei"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
+            </div>
+          </div>
+          <p class="meta"><span id="version-badge">v0.1.6</span> · Free and open source · macOS 15+ · Apple Silicon · <a href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">GitHub</a></p>
         </div>
-        <div class="cmd">
-          <div class="cmd-text"><b>$</b><span>brew install --cask abouleinein/tap/yotei</span></div>
-          <button class="copy" type="button" data-copy="brew install --cask abouleinein/tap/yotei"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
-        </div>
-        <div class="meta"><span>Apple Silicon</span><span>MIT License</span><span>Sparkle 2 auto-updates</span></div>
-        <a class="jump" href="#try">Try it in your browser first <svg class="ico"><use href="#i-arrow-down"/></svg></a>
       </div>
     </div>
   </section>
 
-  <section class="try" id="try" aria-labelledby="try-title">
-    <span id="playground"></span>
-    <div class="wrap-wide">
-      <div class="try-head">
+  <section class="demo" id="demo" aria-labelledby="demo-title">
+    <div class="wide">
+      <div class="demo-head">
         <div>
-          <h2 id="try-title">Try it before you install it.</h2>
-          <p>This Mac is a live demo. Click the calendar in its menu bar, or right-click it.</p>
+          <span class="kicker" id="demo-title">Live demo</span>
+          <p>This desktop is the real interface, rebuilt for the browser. <b>Click the calendar in its menu bar</b>, or right-click it.</p>
         </div>
         <div class="tries" role="group" aria-label="Things to try">
-          <span class="tries-label">Things to try</span>
           <button class="try-chip" type="button" data-try="context"><i>01</i>Right-click the menu bar item</button>
-          <button class="try-chip" type="button" data-try="decouple"><i>02</i>Pin the bar to Work, browse Personal</button>
+          <button class="try-chip" type="button" data-try="exclude"><i>02</i>Hide a calendar from the menu bar</button>
           <button class="try-chip" type="button" data-try="share"><i>03</i>Share your screen</button>
           <button class="try-chip ctrl-notch" type="button" data-try="notch"><i>04</i>Crowd the notch</button>
         </div>
       </div>
 
-      <div class="stage" id="stage" data-appearance="dark" data-wp="ridge" data-notch="1" data-crowded="1" tabindex="-1" role="group" aria-label="Interactive Yotei demo on a simulated macOS desktop">
-        <div class="wp wp-ridge"><div class="wp-photo"></div></div>
-        <div class="wp wp-aurora"><div class="wp-photo"></div></div>
-        <div class="wp wp-ink"><div class="sky sky-dark"></div><div class="sky sky-light"></div></div>
-        <div class="grain"></div>
+      <div class="stage ui" id="stage" data-appearance="dark" data-wp="dusk" data-notch="1" data-crowded="1" tabindex="-1" role="group" aria-label="Interactive Yotei demo on a simulated macOS desktop">
+        <div class="wp wp-dusk"></div>
+        <div class="wp wp-silk"></div>
+        <div class="wp wp-washi"></div>
 
         <div class="menubar" id="menubar">
           <div class="mb-left" id="mb-left">
@@ -1358,10 +1242,10 @@
           </div>
         </div>
 
-        <div class="win" id="settings" role="dialog" aria-label="Yotei Settings" data-tab="menubar">
+        <div class="win" id="settings" role="dialog" aria-label="Yotei Settings" data-tab="sets">
           <div class="win-bar" id="win-bar">
             <div class="lights"><button class="l-r" type="button" id="win-close" aria-label="Close Settings"></button><i class="l-y"></i><i class="l-g"></i></div>
-            <div class="win-title" id="win-title">Menu Bar</div>
+            <div class="win-title" id="win-title">Calendar Sets</div>
             <div class="tabs" role="tablist">
               <button class="tab" type="button" role="tab" data-tab="general"><svg class="ico"><use href="#i-gear"/></svg>General</button>
               <button class="tab" type="button" role="tab" data-tab="sets"><svg class="ico"><use href="#i-calendar"/></svg>Calendar Sets</button>
@@ -1371,12 +1255,11 @@
           <div class="win-body" id="win-body"></div>
         </div>
 
-        <div class="popover open" id="popover" role="dialog" aria-label="Yotei calendar" data-calname="hover">
+        <div class="popover open" id="popover" role="dialog" aria-label="Yotei calendar" data-calname="hover" data-cstyle="vibrant">
           <div class="pop-arrow"></div>
           <div class="pop-body" id="pop-body" data-view="main">
             <div class="pop-view pop-main">
               <div id="p-head"></div>
-              <div id="p-next"></div>
               <div class="grid" id="p-grid"></div>
               <div class="p-div"></div>
               <div class="agenda" id="p-agenda"></div>
@@ -1396,7 +1279,7 @@
         <div class="dock" id="dock">
           <button class="dock-item running" type="button" id="dock-yotei">
             <span class="dock-tip">Yotei Settings</span>
-            <span class="dock-tile app"><img src="screenshots/app-icon.png" alt="" /></span>
+            <span class="dock-tile"><img src="screenshots/app-icon.png" alt="" /></span>
             <span class="dock-dot"></span>
           </button>
           <span class="dock-sep"></span>
@@ -1419,7 +1302,7 @@
 
       <div class="deck">
         <div class="deck-top">
-          <span class="deck-label">Menu bar style</span>
+          <span class="kicker">Menu bar style</span>
           <p class="meter" id="meter"></p>
         </div>
         <div class="styles" id="styles" role="radiogroup" aria-label="Menu bar style"></div>
@@ -1451,7 +1334,7 @@
             <span>Screen sharing</span>
             <div class="seg" id="seg-share">
               <button type="button" data-share="0">Off</button>
-              <button type="button" class="hot" data-share="1">Sharing</button>
+              <button type="button" data-share="1">Sharing</button>
             </div>
           </div>
           <div class="ctrl">
@@ -1464,9 +1347,9 @@
           <div class="ctrl">
             <span>Wallpaper</span>
             <div class="swatches" id="swatches">
-              <button type="button" class="swatch ridge" data-wp="ridge" aria-label="Mount Yotei dusk wallpaper" title="Mount Yotei Dusk"></button>
-              <button type="button" class="swatch aurora" data-wp="aurora" aria-label="Silk glass waves wallpaper" title="Silk Glass Waves"></button>
-              <button type="button" class="swatch ink" data-wp="ink" aria-label="Ink wallpaper" title="Ink"></button>
+              <button type="button" class="swatch dusk" data-wp="dusk" aria-label="Mount Yotei at dusk wallpaper" title="Mount Yotei at dusk"></button>
+              <button type="button" class="swatch silk" data-wp="silk" aria-label="Silk waves wallpaper" title="Silk waves"></button>
+              <button type="button" class="swatch washi" data-wp="washi" aria-label="Paper and sun wallpaper" title="Paper and sun"></button>
             </div>
           </div>
         </div>
@@ -1476,98 +1359,189 @@
 
   <section class="section" id="features">
     <div class="wrap">
-      <div class="section-head">
-        <h2>Everything you use, none of the bloat.</h2>
-        <p>Built from scratch with Swift 6, SwiftUI, AppKit and EventKit. Yotei reads the Apple Calendar accounts already on your Mac, locally, and starts instantly.</p>
+      <div class="section-head reveal">
+        <h2>Small in the menu bar.<br /><span>Complete when opened.</span></h2>
+        <p>Built with Swift 6, SwiftUI, AppKit and EventKit. Yotei reads the calendar accounts already on your Mac and keeps everything on it.</p>
       </div>
 
-      <div class="features">
-        <article class="feature">
-          <span class="n">01</span>
-          <h3>Calendar Sets (⌘1–⌘9)</h3>
-          <p>Group calendars across iCloud, Google, Exchange and CalDAV into focused views such as <strong>Work</strong>, <strong>Personal</strong> or <strong>Work + Personal</strong>. Drag to reorder, switch with one key.</p>
+      <div class="rows">
+        <article class="row reveal">
+          <span class="row-n">01</span>
+          <div>
+            <h3>One key, a different day.</h3>
+            <p>Group calendars from iCloud, Google, Exchange and CalDAV into <b>Calendar Sets</b> such as Work, Personal or Work + Personal. Switch with <kbd>⌘1</kbd> to <kbd>⌘9</kbd>, the footer capsule, or the right-click menu.</p>
+          </div>
+          <div class="spec ui" data-appearance="dark" aria-hidden="true">
+            <div class="spec-surface spec-menu">
+              <div><svg class="ico"><use href="#i-check"/></svg><span>Work + Personal</span><small>⌘1</small></div>
+              <div class="on"><svg class="ico" style="visibility:hidden"><use href="#i-check"/></svg><span>Work</span><small>⌘2</small></div>
+              <div><svg class="ico" style="visibility:hidden"><use href="#i-check"/></svg><span>Personal</span><small>⌘3</small></div>
+              <div><svg class="ico" style="visibility:hidden"><use href="#i-check"/></svg><span>All Calendars</span><small>⌘4</small></div>
+            </div>
+          </div>
         </article>
-        <article class="feature">
-          <span class="n">02</span>
-          <h3>Six compact menu bar styles</h3>
-          <p>The default <strong>Two-Line Stacked</strong> widget stacks the title above the countdown, so your next meeting stays visible beside a MacBook notch. Auto-Compact and Icon + Dot shrink further until an event is close.</p>
+
+        <article class="row reveal">
+          <span class="row-n">02</span>
+          <div>
+            <h3>Six ways to say what's next.</h3>
+            <p><b>Two-Line Stacked</b> sets the title above the countdown, so the next meeting stays readable beside a MacBook notch. Auto-Compact and Icon + Dot stay quiet until an event is close.</p>
+          </div>
+          <div class="spec ui" data-appearance="dark" aria-hidden="true">
+            <div class="spec-bars">
+              <div class="spec-bar"><span class="t-wrap" data-spec="stacked"></span><small>Two-Line Stacked</small></div>
+              <div class="spec-bar"><span class="t-wrap" data-spec="countdownOnly"></span><small>Countdown Only</small></div>
+              <div class="spec-bar"><span class="t-wrap" data-spec="dotBadge"></span><small>Icon + Dot</small></div>
+            </div>
+          </div>
         </article>
-        <article class="feature">
-          <span class="n">03</span>
-          <h3>Decoupled screen-sharing privacy</h3>
-          <p>Pin the menu bar to <strong>Work</strong> while you browse <strong>Personal</strong>. A pinned set never falls back to other calendars, and event text hides during display mirroring or Screen Sharing.</p>
+
+        <article class="row reveal">
+          <span class="row-n">03</span>
+          <div>
+            <h3>Your calendar stays yours on a shared screen.</h3>
+            <p>Event text leaves the menu bar during display mirroring and Screen Sharing. For a Zoom, Meet or Teams window share, toggle <b>Hide Event Text</b> from the right-click menu, or keep only the countdown.</p>
+          </div>
+          <div class="spec ui" data-appearance="dark" aria-hidden="true">
+            <div class="spec-bars">
+              <div class="spec-bar"><span class="t-wrap" data-spec="stacked"></span><small>Working</small></div>
+              <div class="spec-bar"><span class="t-wrap" data-spec="stacked" data-spec-privacy="1"></span><small>Sharing your screen</small></div>
+            </div>
+          </div>
         </article>
-        <article class="feature">
-          <span class="n">04</span>
-          <h3>Sticky headers and a synced grid</h3>
-          <p>Scroll 14 days of events under pinned day headers. The highlighted date and active week band in the month grid follow the day you are reading.</p>
+
+        <article class="row reveal">
+          <span class="row-n">04</span>
+          <div>
+            <h3>Join the call from the row.</h3>
+            <p>Yotei finds Zoom, Google Meet, Microsoft Teams, Webex and FaceTime links in URLs, locations and notes. A live meeting shows its remaining time and a progress line. <kbd>⌘J</kbd> joins the current or next call.</p>
+          </div>
+          <div class="spec ui" data-appearance="dark" aria-hidden="true">
+            <div class="spec-surface">
+              <div class="ev live c" style="--cd:#1fd4c0;--cl:#00a896">
+                <span class="tile"><svg class="ico"><use href="#i-laptop"/></svg></span>
+                <div class="ev-main">
+                  <div class="ev-title">Architecture Deep Dive</div>
+                  <div class="ev-meta"><span class="ev-time">9:55 – 10:40 AM</span><svg class="ico"><use href="#i-video"/></svg><span class="ev-state now"><i></i>25m left</span></div>
+                  <div class="ev-prog"><i style="width:44%"></i></div>
+                </div>
+                <span class="ev-join"><span class="join live" style="display:inline-grid;place-items:center">Join</span></span>
+              </div>
+            </div>
+          </div>
         </article>
-        <article class="feature">
-          <span class="n">05</span>
-          <h3>One-click meeting join (⌘J)</h3>
-          <p>Yotei finds Zoom, Google Meet, Microsoft Teams, Webex and FaceTime links in URLs, locations and notes, and shows a Join button on live calls.</p>
+
+        <article class="row reveal">
+          <span class="row-n">05</span>
+          <div>
+            <h3>Each set decides what reaches the menu bar.</h3>
+            <p>Keep a noisy calendar in the popover and out of the ticker, per set. Give any account or calendar its own SF Symbol, so <b>Engineering</b> and <b>Family</b> read apart at a glance.</p>
+          </div>
+          <div class="spec ui" data-appearance="dark" aria-hidden="true">
+            <div class="spec-surface spec-table" style="padding:0">
+              <div class="cols cols-h"><span>CALENDAR</span><span>POPOVER</span><span>MENU BAR</span><span>ICON</span></div>
+              <div class="cols cal-row c" style="--cd:#1fd4c0;--cl:#00a896"><span><i></i>Engineering</span><span><span class="cb" aria-checked="true"><svg class="ico"><use href="#i-check"/></svg></span></span><span><span class="cb" aria-checked="true"><svg class="ico"><use href="#i-check"/></svg></span></span><span><span class="icn tint"><svg class="ico"><use href="#i-laptop"/></svg></span></span></div>
+              <div class="cols cal-row c" style="--cd:#a855f7;--cl:#7a22c9"><span><i></i>Product Team</span><span><span class="cb" aria-checked="true"><svg class="ico"><use href="#i-check"/></svg></span></span><span><span class="cb" aria-checked="false"></span></span><span><span class="icn"><svg class="ico"><use href="#i-briefcase"/></svg></span></span></div>
+              <div class="cols cal-row c" style="--cd:#22d761;--cl:#12a548"><span><i></i>Family</span><span><span class="cb" aria-checked="true"><svg class="ico"><use href="#i-check"/></svg></span></span><span><span class="cb" aria-checked="false"></span></span><span><span class="icn tint"><svg class="ico"><use href="#i-heart"/></svg></span></span></div>
+            </div>
+          </div>
         </article>
-        <article class="feature">
-          <span class="n">06</span>
-          <h3>100% native, signed updates</h3>
-          <p>No Electron, no web views, no sync account. Per-account and per-calendar SF Symbol icons, Reminders checkboxes, and Ed25519-signed Sparkle 2 updates.</p>
+
+        <article class="row reveal">
+          <span class="row-n">06</span>
+          <div>
+            <h3>Native, local, signed.</h3>
+            <p>No Electron, no web views, no account and no telemetry. Updates arrive through Sparkle 2 and are verified with an Ed25519 signature before they install.</p>
+          </div>
+          <dl class="facts">
+            <div><dt>Stack</dt><dd>Swift 6 · SwiftUI · AppKit · EventKit</dd></div>
+            <div><dt>Data</dt><dd>Read locally from macOS Calendar accounts</dd></div>
+            <div><dt>Updates</dt><dd>Sparkle 2, Ed25519-signed</dd></div>
+            <div><dt>License</dt><dd>MIT, source on GitHub</dd></div>
+          </dl>
         </article>
       </div>
     </div>
   </section>
 
-  <section class="section" id="install">
+  <section class="section" id="look">
     <div class="wrap">
-      <div class="section-head">
-        <h2>Install in seconds.</h2>
-        <p>Requires macOS 15.0 (Sequoia) or later on Apple Silicon.</p>
+      <div class="section-head reveal">
+        <h2>Dark and light,<br /><span>both on purpose.</span></h2>
+        <p>The popover is art-directed for each appearance: deep ink in Dark Mode, near-white paper in Light Mode, and one vermilion mark for today.</p>
       </div>
-
-      <div class="install-grid">
-        <div class="panel">
-          <h3><small>01</small>Homebrew Cask</h3>
-          <p>Recommended if you already use Homebrew. Installs to <code>/Applications</code> and upgrades cleanly.</p>
-          <div class="cmd">
-            <div class="cmd-text"><b>$</b><span>brew install --cask abouleinein/tap/yotei</span></div>
-            <button class="copy" type="button" data-copy="brew install --cask abouleinein/tap/yotei"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
-          </div>
-        </div>
-
-        <div class="panel">
-          <h3><small>02</small>Direct download</h3>
-          <p>Download the latest Apple Silicon disk image from GitHub Releases and drag <strong>Yotei.app</strong> to Applications.</p>
-          <div class="row">
-            <a class="btn btn-primary" id="install-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest"><svg class="ico"><use href="#i-download"/></svg>Download latest DMG</a>
-            <a class="btn btn-ghost" href="https://github.com/AboulEinein/yotei/releases" target="_blank" rel="noopener">All releases</a>
-          </div>
-        </div>
+      <div class="split reveal">
+        <figure class="dark"><figcaption>Dark Mode</figcaption><img src="screenshots/popover-dark.png" width="320" height="740" loading="lazy" alt="Yotei popover in Dark Mode: month grid, a live meeting with a Join button, and upcoming events" /></figure>
+        <figure class="light"><figcaption>Light Mode</figcaption><img src="screenshots/popover-light.png" width="320" height="740" loading="lazy" alt="Yotei popover in Light Mode with the same schedule" /></figure>
       </div>
+      <div class="shots reveal">
+        <figure><img src="screenshots/settings-sets-dark.png" width="680" height="480" loading="lazy" alt="Calendar Sets settings with Popover, Menu Bar and Icon columns per calendar" /></figure>
+        <figure><img src="screenshots/settings-menubar-dark.png" width="480" height="763" loading="lazy" alt="Menu Bar settings with a live preview of the ticker" /></figure>
+      </div>
+    </div>
+  </section>
 
-      <div class="gate">
-        <div>
-          <h3>First-launch Gatekeeper note</h3>
-          <p>Yotei is free and open source, so prebuilt GitHub Releases are ad-hoc signed and not notarized with a paid Apple Developer ID. macOS shows a verification warning on first launch. All source code is MIT-licensed and auditable on GitHub.</p>
+  <section class="section" id="keys">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <h2>Hands on<br /><span>the keyboard.</span></h2>
+        <p>Every action in the popover has a key. Open it, find the day, join the call, close it.</p>
+      </div>
+      <div class="keys reveal">
+        <div>Previous or next day<span><kbd>←</kbd><kbd>→</kbd></span></div>
+        <div>Switch to Calendar Set 1 to 9<span><kbd>⌘1</kbd>to<kbd>⌘9</kbd></span></div>
+        <div>Previous or next week<span><kbd>↑</kbd><kbd>↓</kbd></span></div>
+        <div>Join the current or next meeting<span><kbd>⌘J</kbd></span></div>
+        <div>Previous or next month<span><kbd>⌘←</kbd><kbd>⌘→</kbd></span></div>
+        <div>Refresh calendars<span><kbd>⌘R</kbd></span></div>
+        <div>Jump to today<span><kbd>T</kbd></span></div>
+        <div>Open Settings<span><kbd>⌘,</kbd></span></div>
+        <div>Open the first event of the day<span><kbd>Return</kbd></span></div>
+        <div>Close the detail view, then the popover<span><kbd>Esc</kbd></span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <div class="wrap install">
+      <div class="reveal">
+        <h2>Install it<br /><span>in one line.</span></h2>
+        <p class="install-sub">Requires macOS 15 (Sequoia) or later on Apple Silicon. Free, MIT-licensed, and the whole source is on GitHub.</p>
+      </div>
+      <div class="install-box reveal">
+        <div class="cmd">
+          <div class="cmd-text"><b>$</b><span>brew install --cask abouleinein/tap/yotei</span></div>
+          <button class="copy" type="button" data-copy="brew install --cask abouleinein/tap/yotei"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
         </div>
-        <div>
-          <ol>
-            <li>Click <strong>Done</strong> on the warning.</li>
-            <li>Open <strong>System Settings → Privacy &amp; Security</strong> and scroll down.</li>
-            <li>Click <strong>Open Anyway</strong>.</li>
-          </ol>
-          <div class="cmd">
-            <div class="cmd-text"><b>$</b><span>xattr -cr /Applications/Yotei.app</span></div>
-            <button class="copy" type="button" data-copy="xattr -cr /Applications/Yotei.app"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
+        <div class="install-row">
+          <a class="btn btn-primary" id="install-download-btn" href="https://github.com/AboulEinein/yotei/releases/latest"><svg class="ico"><use href="#i-download"/></svg>Download the DMG</a>
+          <a class="btn btn-quiet" href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener"><svg class="ico"><use href="#i-github"/></svg>View on GitHub</a>
+        </div>
+        <details class="gate">
+          <summary>First launch: the Gatekeeper warning</summary>
+          <div class="gate-body">
+            <p>Releases are ad-hoc signed, not notarized with a paid Apple Developer ID, so macOS warns once on first launch.</p>
+            <ol>
+              <li>Click <b>Done</b> on the warning.</li>
+              <li>Open <b>System Settings → Privacy &amp; Security</b> and scroll down.</li>
+              <li>Click <b>Open Anyway</b>.</li>
+            </ol>
+            <p>Or clear the quarantine flag in Terminal:</p>
+            <div class="cmd">
+              <div class="cmd-text"><b>$</b><span>xattr -cr /Applications/Yotei.app</span></div>
+              <button class="copy" type="button" data-copy="xattr -cr /Applications/Yotei.app"><svg class="ico"><use href="#i-copy"/></svg><span>Copy</span></button>
+            </div>
           </div>
-        </div>
+        </details>
       </div>
     </div>
   </section>
 </main>
 
 <footer>
-  <div class="wrap footer-inner">
-    <span>Yotei (予定) · MIT License · Built natively in Swift 6 for macOS</span>
-    <div class="footer-links">
+  <div class="wrap foot">
+    <div class="foot-brand"><span class="hanko" lang="ja" aria-hidden="true">予定</span><span>Yotei · MIT License · Built natively in Swift 6 for macOS</span></div>
+    <div class="foot-links">
       <a href="https://github.com/AboulEinein/yotei" target="_blank" rel="noopener">GitHub</a>
       <a href="https://github.com/AboulEinein/yotei/releases" target="_blank" rel="noopener">Releases</a>
       <a href="https://github.com/AboulEinein/homebrew-tap" target="_blank" rel="noopener">Homebrew Tap</a>
@@ -1585,7 +1559,9 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const ico = (id, cls = "") => `<svg class="ico ${cls}" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 
-  if (/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)) document.documentElement.classList.add("is-apple");
+  const root = document.documentElement;
+  root.classList.add("js");
+  if (/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent)) root.classList.add("is-apple");
 
   /* ============================================================
      Demo data: Tuesday, December 15, 2026
@@ -1600,23 +1576,26 @@
     { name: "iCloud", icon: "house" }
   ];
 
+  // cd: color in Dark Mode, cl: color in Light Mode.
   const CALS = {
-    clients:   { name: "Client Syncs", account: "Exchange",      color: "#ff6a13" },
-    eng:       { name: "Engineering",  account: "Google (Work)", color: "#1fd4c0", icon: "laptop" },
-    product:   { name: "Product Team", account: "Google (Work)", color: "#a02cf5" },
-    work:      { name: "Work",         account: "Google (Work)", color: "#4747f5" },
-    personal:  { name: "Personal",     account: "iCloud",        color: "#1273ff" },
-    family:    { name: "Family",       account: "iCloud",        color: "#1fd65f", icon: "heart" },
-    reminders: { name: "Reminders",    account: "iCloud",        color: "#ff3b30", reminder: true },
-    birthdays: { name: "Birthdays",    account: "iCloud",        color: "#e6177e" }
+    clients:   { name: "Client Syncs", account: "Exchange",      cd: "#ff7a2f", cl: "#e8590c" },
+    eng:       { name: "Engineering",  account: "Google (Work)", cd: "#1fd4c0", cl: "#00a896", icon: "laptop" },
+    product:   { name: "Product Team", account: "Google (Work)", cd: "#b45cf7", cl: "#8a2be2" },
+    work:      { name: "Work",         account: "Google (Work)", cd: "#6f70ff", cl: "#4747f5" },
+    personal:  { name: "Personal",     account: "iCloud",        cd: "#3d8bff", cl: "#1273ff" },
+    family:    { name: "Family",       account: "iCloud",        cd: "#2fd66a", cl: "#12a548", icon: "heart" },
+    reminders: { name: "Reminders",    account: "iCloud",        cd: "#ff5147", cl: "#e0352b", reminder: true },
+    birthdays: { name: "Birthdays",    account: "iCloud",        cd: "#f0479a", cl: "#d6177e" }
   };
   const CAL_IDS = Object.keys(CALS);
+  const cv = (id) => `--cd:${CALS[id].cd};--cl:${CALS[id].cl}`;
 
+  // cals: calendars shown in the popover. mbx: calendars of the set kept out of the menu bar.
   const SETS = [
-    { id: "all",      name: "All Calendars",   all: true, cals: [...CAL_IDS] },
-    { id: "wp",       name: "Work + Personal", cals: [...CAL_IDS] },
-    { id: "work",     name: "Work",            cals: ["clients", "eng", "product", "work"] },
-    { id: "personal", name: "Personal",        cals: ["personal", "family", "reminders", "birthdays"] }
+    { id: "wp",       name: "Work + Personal", cals: [...CAL_IDS], mbx: [] },
+    { id: "work",     name: "Work",            cals: ["clients", "eng", "product", "work"], mbx: [] },
+    { id: "personal", name: "Personal",        cals: ["personal", "family", "reminders", "birthdays"], mbx: [] },
+    { id: "all",      name: "All Calendars",   all: true, cals: [...CAL_IDS], mbx: [] }
   ];
 
   const at = (h, m = 0) => h * 60 + m;
@@ -1637,7 +1616,7 @@
     { id: "arch", date: D(15), cal: "eng", title: "Architecture Deep Dive", s: at(9, 55), e: at(10, 40), video: "Google Meet", url: "https://meet.google.com/yotei-arch",
       people: [YOU, { name: "Maya Lin", status: "ok" }, { name: "Liam O'Connor", status: "ok" }], notes: "Reviewing EventKit caching and multi-day span performance." },
     { id: "design", date: D(15), cal: "product", title: "Design Review", s: at(10, 29), e: at(11, 14), video: "Zoom", url: "https://acme.zoom.us/j/94827163542",
-      people: [YOU, { name: "Maya Lin", status: "ok" }, { name: "Liam O'Connor", status: "ok" }, { name: "Sofia Morales", status: "maybe" }],
+      people: [YOU, { name: "Maya Lin", status: "ok" }, { name: "Liam O'Connor", status: "ok" }, { name: "Sofia Morales", status: "maybe" }, { name: "Noah Kim", status: "none" }],
       notes: "Agenda\n1. Two-line stacked menu bar typography\n2. Screen-sharing privacy polish" },
     { id: "townhall", date: D(15), cal: "work", title: "Optional Company Town Hall", s: at(11, 20), e: at(12, 20), declined: true, notes: "Recording will be shared afterward." },
     { id: "client", date: D(15), cal: "clients", title: "Client Roadmap Sync", s: at(12, 30), e: at(13, 15), video: "Zoom", url: "https://acme.zoom.us/j/772019283",
@@ -1663,19 +1642,18 @@
   ];
 
   const STYLES = [
-    { id: "stacked",       name: "Two-Line Stacked",            desc: "Title above countdown. The default." },
-    { id: "autoCompact",   name: "Auto-Compact (≤ 30m)",        desc: "Countdown until 30 minutes out, then stacks." },
-    { id: "compactInline", name: "Compact Single-Line",         desc: "Title and a terse countdown on one line." },
-    { id: "countdownOnly", name: "Countdown Only",              desc: "Calendar dot and countdown. Title in tooltip." },
-    { id: "dotBadge",      name: "Icon + Dot (Imminent Badge)", desc: "A dot when quiet, a badge under 15 minutes." },
-    { id: "fullInline",    name: "Full Single-Line",            desc: "The classic full-width ticker." }
+    { id: "stacked",       name: "Two-Line Stacked",    desc: "Title above countdown. The default." },
+    { id: "autoCompact",   name: "Auto-Compact",        desc: "Countdown until 30 minutes out, then stacks." },
+    { id: "compactInline", name: "Compact Single-Line", desc: "Title and a terse countdown on one line." },
+    { id: "countdownOnly", name: "Countdown Only",      desc: "Calendar dot and countdown. Title in tooltip." },
+    { id: "dotBadge",      name: "Icon + Dot",          desc: "A dot when quiet, a badge under 15 minutes." },
+    { id: "fullInline",    name: "Full Single-Line",    desc: "The classic full-width ticker." }
   ];
 
   const S = {
     running: true,
     open: true,
     setId: "wp",
-    source: "work",          // "follow" or a set id
     style: "stacked",
     showMode: "event",       // "event" | "date"
     manualPrivacy: false,
@@ -1688,7 +1666,7 @@
     lookahead: 8,
     now: at(10, 15),
     appearance: "dark",
-    wp: "ridge",
+    wp: "dusk",
     notch: true,
     crowded: true,
     selDate: TODAY,
@@ -1697,17 +1675,19 @@
     viewM: 11,
     eventId: null,
     settingsOpen: false,
-    tab: "menubar",
-    editSet: "work",
+    tab: "sets",
+    editSet: "wp",
     firstWeekday: 0,
     calName: "hover",
+    cstyle: "vibrant",
+    transparency: 10,
     previewPrivacy: false,
     launchAtLogin: true,
     autoCheck: true,
     autoDownload: false
   };
 
-  let releaseTag = "v0.1.2";
+  let releaseTag = "v0.1.6";
 
   /* ============================================================
      Date and duration helpers (mirror ScheduleEngine formatting)
@@ -1721,13 +1701,13 @@
     const h = Math.floor(min / 60), m = min % 60;
     return { t: `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")}`, ap: h < 12 ? "AM" : "PM" };
   };
-  const NB = " – ";
+  const NB = " – ";
   const timeRange = (ev) => {
     if (ev.allDay) return "All day";
     const a = clock(ev.s);
-    if (ev.e == null) return `${a.t} ${a.ap}`;
+    if (ev.e == null) return `${a.t} ${a.ap}`;
     const b = clock(ev.e);
-    return a.ap === b.ap ? `${a.t}${NB}${b.t} ${b.ap}` : `${a.t} ${a.ap}${NB}${b.t} ${b.ap}`;
+    return a.ap === b.ap ? `${a.t}${NB}${b.t} ${b.ap}` : `${a.t} ${a.ap}${NB}${b.t} ${b.ap}`;
   };
 
   const durLong = (min) => {
@@ -1751,6 +1731,7 @@
   const setById = (id) => SETS.find((s) => s.id === id);
   const activeSet = () => setById(S.setId) || SETS[0];
   const eventById = (id) => EVENTS.find((e) => e.id === id);
+  const accountOf = (calId) => ACCOUNTS.find((a) => a.name === CALS[calId].account);
   const absStart = (ev) => dayDiff(ev.date, TODAY) * 1440 + (ev.allDay ? 0 : ev.s);
   const absEnd = (ev) => dayDiff(ev.date, TODAY) * 1440 + (ev.allDay ? 1440 : (ev.e ?? ev.s));
   const evState = (ev) => {
@@ -1764,11 +1745,10 @@
      Menu bar ticker engine
      ============================================================ */
   function pickMenuBarEvent() {
-    const set = S.source === "follow" ? activeSet() : setById(S.source);
-    if (!set) return null;
+    const set = activeSet();
     const live = [], upcoming = [];
     for (const ev of EVENTS) {
-      if (!set.cals.includes(ev.cal)) continue;
+      if (!set.cals.includes(ev.cal) || set.mbx.includes(ev.cal)) continue;
       if (S.skipAllDay && ev.allDay) continue;
       if (S.skipDeclined && ev.declined) continue;
       const start = absStart(ev), end = absEnd(ev);
@@ -1809,7 +1789,7 @@
       formatted = `${title} · ${countdown}`;
       compact = `${title} · ${terse}`;
     }
-    return { ev, live, title, countdown, terse, sub, formatted, compact, within, imminent, hidden: !activeSet().cals.includes(ev.cal) };
+    return { ev, live, title, countdown, terse, sub, formatted, compact, within, imminent };
   }
 
   function tickerState(forcePrivacy) {
@@ -1824,7 +1804,7 @@
   function tickerHTML(style, forcePrivacy) {
     const st = tickerState(forcePrivacy);
     if (st.kind !== "event") return CAL_SVG;
-    const color = st.live ? "#30d158" : CALS[st.ev.cal].color;
+    const color = st.live ? "#30d158" : CALS[st.ev.cal].cd;
     const dot = `<span class="t-dot" style="--c:${color}"></span>`;
     const countdown = (dim) => `${CAL_SVG}${dot}<span class="t-cd${dim ? " dim" : ""}">${esc(st.terse)}</span>`;
     const stacked = `${CAL_SVG}${dot}<span class="t-stack"><b>${esc(st.title)}</b><i>${esc(st.sub)}</i></span>`;
@@ -1865,6 +1845,7 @@
     stage.dataset.wp = S.wp;
     stage.dataset.notch = S.notch ? "1" : "0";
     stage.dataset.crowded = S.crowded ? "1" : "0";
+    stage.style.setProperty("--t", String(S.transparency / 100));
     $("#dock-yotei").classList.toggle("running", S.running);
     $("#quit-note").hidden = S.running;
   }
@@ -1885,6 +1866,7 @@
       if (c.classList.contains("mb-n")) hiddenNeighbours++;
     }
     if (!notchOn && right.getBoundingClientRect().left < limit()) left.classList.add("squeezed");
+    if (notchOn && left.getBoundingClientRect().right > notch.getBoundingClientRect().left - 6) left.classList.add("squeezed");
 
     if (S.running) {
       const sr = stage.getBoundingClientRect(), ir = item.getBoundingClientRect();
@@ -1900,12 +1882,12 @@
   /* ============================================================
      Popover
      ============================================================ */
-  const calIcon = (calId, multiAccount) => {
+  const tile = (calId, multiAccount) => {
     const cal = CALS[calId];
-    if (cal.reminder) return '<span class="box"></span>';
-    if (cal.icon) return ico(cal.icon);
-    if (multiAccount) return ico(ACCOUNTS.find((a) => a.name === cal.account).icon);
-    return '<span class="dot"></span>';
+    if (cal.reminder) return '<span class="tile box"></span>';
+    if (cal.icon) return `<span class="tile">${ico(cal.icon)}</span>`;
+    if (multiAccount) return `<span class="tile">${ico(accountOf(calId).icon)}</span>`;
+    return '<span class="tile"><span class="dot"></span></span>';
   };
 
   function renderHead() {
@@ -1914,26 +1896,10 @@
       <div class="ph">
         <div class="ph-title"><b>${MONTHS[S.viewM]}</b><span>${S.viewY}</span></div>
         <div class="ph-nav">
-          ${away ? '<button class="p-btn ph-today" type="button" data-act="today">Today</button>' : ""}
+          ${away ? '<button class="ph-today" type="button" data-act="today" title="Jump to today (T)">Today</button>' : ""}
           <button class="p-btn" type="button" data-act="prev" aria-label="Previous month">${ico("chev-l")}</button>
           <button class="p-btn" type="button" data-act="next" aria-label="Next month">${ico("chev-r")}</button>
         </div>
-      </div>`;
-  }
-
-  function renderNextUp() {
-    const info = S.running ? tickerInfo() : null;
-    const host = $("#p-next");
-    if (!info || !info.hidden) { host.innerHTML = ""; return; }
-    const ev = info.ev, same = host.firstElementChild && host.firstElementChild.dataset.ev === ev.id;
-    host.innerHTML = `
-      <div class="nextup" data-ev="${ev.id}" role="button" tabindex="0" style="--c:${CALS[ev.cal].color}${same ? ";animation:none" : ""}">
-        <span class="t-dot"></span>
-        <div class="nextup-main">
-          <div class="nextup-top">${info.live ? "NOW" : "NEXT UP"} · <span>${esc(info.live ? info.countdown.replace("now · ", "") : info.countdown)}</span>${ev.video ? ico("video") : ""}</div>
-          <div class="nextup-title">${esc(ev.title)}</div>
-        </div>
-        ${ev.video ? `<button class="join${info.live ? " live" : ""}" type="button" data-join="${ev.id}">Join</button>` : ""}
       </div>`;
   }
 
@@ -1956,10 +1922,10 @@
         const dt = new Date(S.viewY, S.viewM, 1 - lead + w * 7 + i);
         const k = dkey(dt), out = dt.getMonth() !== S.viewM;
         if (k === highlight) band = true;
-        const colors = [...new Set(EVENTS.filter((e) => e.date === k && set.cals.includes(e.cal)).map((e) => CALS[e.cal].color))].slice(0, 3);
+        const cals = [...new Set(EVENTS.filter((e) => e.date === k && set.cals.includes(e.cal)).map((e) => e.cal))].slice(0, 3);
         cells += `<button class="day${out ? " is-out" : ""}${k === TODAY ? " is-today" : ""}${k === highlight ? " is-sel" : ""}" type="button" data-date="${k}" aria-label="${WEEKDAYS[dt.getDay()]}, ${MONTHS[dt.getMonth()]} ${dt.getDate()}">
           <span class="day-n">${dt.getDate()}</span>
-          <span class="day-dots">${out ? "" : colors.map((c) => `<i style="--c:${c}"></i>`).join("")}</span>
+          <span class="day-dots">${out ? "" : cals.map((c) => `<i class="c" style="${cv(c)}"></i>`).join("")}</span>
         </button>`;
       }
       html += `<div class="wk${band ? " band" : ""}">${cells}</div>`;
@@ -1975,6 +1941,28 @@
     return [WEEKDAYS[dt.getDay()].toUpperCase(), md];
   }
 
+  function eventRow(e, multi) {
+    const state = evState(e), cal = CALS[e.cal], until = absStart(e) - S.now;
+    let label = "", progress = "";
+    if (state === "live") {
+      label = `<span class="ev-state now"><i></i>${durLong(absEnd(e) - S.now)} left</span>`;
+      const done = Math.max(0, Math.min(1, (S.now - absStart(e)) / Math.max(1, absEnd(e) - absStart(e))));
+      progress = `<div class="ev-prog"><i style="width:${Math.round(done * 100)}%"></i></div>`;
+    } else if (state === "upcoming" && until <= 30) {
+      label = `<span class="ev-state soon">in ${durLong(until)}</span>`;
+    }
+    const joinable = e.video && state !== "past" && !e.declined;
+    return `<div class="ev c ${state}${e.declined ? " declined" : ""}" data-ev="${e.id}" role="button" tabindex="0" style="${cv(e.cal)}">
+      ${tile(e.cal, multi)}
+      <div class="ev-main">
+        <div class="ev-title">${esc(e.title)}</div>
+        <div class="ev-meta"><span class="ev-time">${timeRange(e)}</span>${e.video ? ico("video") : ""}${label}${e.location ? `<span class="ev-loc">${esc(e.location)}</span>` : ""}<span class="ev-cal">${esc(cal.name)}</span></div>
+        ${progress}
+      </div>
+      ${joinable ? `<span class="ev-join"><button class="join${state === "live" ? " live" : ""}" type="button" data-join="${e.id}">Join</button></span>` : ""}
+    </div>`;
+  }
+
   function renderAgenda(keepScroll) {
     const host = $("#p-agenda"), top = host.scrollTop;
     const set = activeSet();
@@ -1985,29 +1973,13 @@
       const evs = EVENTS.filter((e) => e.date === k && set.cals.includes(e.cal));
       if (!evs.length && n > 0) continue;
       const [primary, secondary] = dayLabel(k);
-      const allDay = evs.filter((e) => e.allDay && !e.birthday);
-      const birthdays = evs.filter((e) => e.birthday);
+      const allDay = evs.filter((e) => e.allDay);
       const timed = evs.filter((e) => !e.allDay).sort((a, b) => a.s - b.s);
-      const pill = (e, icon) => `<button class="pill" type="button" data-ev="${e.id}" style="--c:${CALS[e.cal].color}">${ico(icon)}${esc(e.title)}</button>`;
+      const pill = (e) => `<button class="pill c" type="button" data-ev="${e.id}" style="${cv(e.cal)}">${e.birthday ? ico("gift") : ""}${esc(e.title)}</button>`;
       html += `<section class="sec" data-date="${k}">
         <div class="sec-h${k === TODAY ? " today" : ""}"><b>${primary}</b><span>${secondary}</span></div>
-        ${allDay.length ? `<div class="pills">${allDay.map((e) => pill(e, ACCOUNTS.find((a) => a.name === CALS[e.cal].account).icon)).join("")}</div>` : ""}
-        ${birthdays.length ? `<div class="pills stack">${birthdays.map((e) => pill(e, "cake")).join("")}</div>` : ""}
-        ${timed.map((e) => {
-          const state = evState(e), cal = CALS[e.cal], until = absStart(e) - S.now;
-          const badge = state === "live" ? '<span class="ev-badge now">Now</span>'
-            : state === "upcoming" && until <= 30 ? `<span class="ev-badge">in ${durLong(until)}</span>` : "";
-          const joinable = e.video && state !== "past" && !e.declined;
-          return `<div class="ev ${state}${e.declined ? " declined" : ""}" data-ev="${e.id}" role="button" tabindex="0" style="--c:${cal.color}">
-            <span class="ev-ico">${calIcon(e.cal, multi)}</span>
-            <div class="ev-main">
-              <div class="ev-time"><span>${timeRange(e)}</span>${e.video ? ico("video") : ""}${badge}<span class="ev-cal">${esc(cal.name)}</span></div>
-              <div class="ev-title">${esc(e.title)}</div>
-              ${e.location ? `<div class="ev-loc">${esc(e.location)}</div>` : ""}
-            </div>
-            ${joinable ? `<span class="ev-join"><button class="join${state === "live" ? " live" : ""}" type="button" data-join="${e.id}">Join</button></span>` : ""}
-          </div>`;
-        }).join("")}
+        ${allDay.length ? `<div class="pills">${allDay.map(pill).join("")}</div>` : ""}
+        ${timed.map((e) => eventRow(e, multi)).join("")}
         ${evs.length ? "" : '<div class="sec-empty">No events</div>'}
       </section>`;
     }
@@ -2017,49 +1989,57 @@
 
   function renderFoot() {
     const set = activeSet();
-    const dots = set.cals.filter((c) => !CALS[c].reminder).slice(-3).map((c) => CALS[c].color);
-    const pinned = S.source !== "follow";
-    const srcName = pinned ? (setById(S.source) || {}).name : "Same as Popover";
+    const dots = set.cals.filter((c) => !CALS[c].reminder).slice(0, 3);
+    const hidden = S.manualPrivacy;
     $("#p-foot").innerHTML = `
-      <button class="p-btn${pinned ? " on" : ""}" type="button" data-act="source" aria-label="Menu Bar Shows: ${esc(srcName)}" title="Menu Bar Shows: ${esc(srcName)}">${ico("menubar")}</button>
+      <button class="p-btn" type="button" data-act="privacy" aria-pressed="${hidden}" aria-label="Hide event text in the menu bar" title="${hidden ? "Show event text in the menu bar" : "Hide event text in the menu bar"}">${ico(hidden ? "eye-slash" : "eye")}</button>
       <button class="set-pill" type="button" data-act="sets" aria-haspopup="menu">
-        <span class="dots">${dots.map((c) => `<i style="--c:${c}"></i>`).join("")}</span>
+        <span class="dots">${dots.map((c) => `<i class="c" style="${cv(c)}"></i>`).join("")}</span>
         <span>${esc(set.name)}</span>${ico("updown")}
       </button>
       <button class="p-btn" type="button" data-act="settings" aria-label="Settings" title="Settings (⌘,)">${ico("gear")}</button>`;
   }
+
+  const initials = (name) => name.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
 
   function renderDetail() {
     const body = $("#pop-body"), ev = S.eventId && eventById(S.eventId);
     body.dataset.view = ev ? "detail" : "main";
     if (!ev) return;
     const cal = CALS[ev.cal], dt = parse(ev.date), state = evState(ev);
-    const statusIcon = { ok: ["ok", "ok"], maybe: ["maybe", "maybe"], no: ["maybe", "no"] };
+    const statusIcon = { ok: "ok", maybe: "maybe", none: "pending" };
+    const length = ev.allDay || ev.e == null ? "" : ` · ${durLong(ev.e - ev.s)}`;
+    const accepted = ev.people ? ev.people.filter((p) => p.status === "ok").length : 0;
+    const joinable = ev.video && state !== "past";
     $("#p-detail").innerHTML = `
-      <div class="dh"><button class="p-btn d-back" type="button" data-act="back">${ico("chev-l")}Back</button></div>
-      <div class="p-div"></div>
-      <div class="d-scroll" style="--c:${cal.color}">
-        <div>
+      <div class="dh">
+        <button class="p-btn" type="button" data-act="back" aria-label="Back" title="Back (Esc)">${ico("chev-l")}</button>
+        <span class="d-chip c" style="${cv(ev.cal)}"><i></i>${esc(cal.name)} · ${esc(cal.account)}</span>
+      </div>
+      <div class="d-scroll c" style="${cv(ev.cal)}">
+        <div class="d-hero"><i></i><div>
           <h3 class="d-title">${esc(ev.title)}</h3>
-          <div class="d-cal"><i></i>${esc(cal.name)} · ${esc(cal.account)}</div>
-        </div>
-        <div class="d-row">${ico("clock")}<div>${WEEKDAYS[dt.getDay()]}, ${MONTHS[dt.getMonth()].slice(0, 3)} ${dt.getDate()}, ${dt.getFullYear()}<small>${timeRange(ev)}${ev.declined ? " · Declined" : ""}</small></div></div>
+          <div class="d-when">${WEEKDAYS[dt.getDay()]}, ${MONTHS[dt.getMonth()]} ${dt.getDate()}<br />${timeRange(ev)}${length}${ev.declined ? " · Declined" : ""}</div>
+        </div></div>
         ${ev.location ? `<div class="d-row">${ico("pin")}<div>${esc(ev.location)}</div></div>` : ""}
-        ${ev.video ? `<div class="d-row">${ico("video")}<div>${esc(ev.video)}<small class="d-link">${esc(ev.url)}</small></div></div>` : ""}
-        ${ev.people ? `<div><div class="d-label">${ico("people")}Attendees (${ev.people.length})</div><div class="d-people">${ev.people.map((p) => `<div class="d-person">${ico(statusIcon[p.status][0], statusIcon[p.status][1])}<span>${esc(p.name)}</span>${p.you ? "<small>(You)</small>" : ""}</div>`).join("")}</div></div>` : ""}
-        ${ev.notes ? `<div><div class="d-label">${ico("note")}Notes</div><div class="d-notes">${esc(ev.notes)}</div></div>` : ""}
+        ${ev.video ? `<div class="d-row">${ico("video")}<div><b>${esc(ev.video)}</b><span class="d-link">${esc(ev.url.replace(/^https?:\/\//, ""))}</span></div></div>` : ""}
+        ${ev.people ? `<div class="d-row">${ico("people")}<div><b>${ev.people.length} attendees</b> · ${accepted} accepted
+          <div class="d-people">${ev.people.map((p) => `<div class="d-person"><i>${esc(initials(p.name))}</i><span>${esc(p.name)}${p.you ? "<em>You</em>" : ""}</span>${ico(statusIcon[p.status], p.status)}</div>`).join("")}</div>
+        </div></div>` : ""}
+        ${ev.notes ? `<div class="d-row">${ico("note")}<div class="d-notes">${esc(ev.notes)}</div></div>` : ""}
       </div>
       <div class="p-div"></div>
       <div class="df">
-        ${ev.video && state !== "past" ? `<button class="join big${state === "live" ? " live" : ""}" type="button" data-join="${ev.id}">${ico("video")}Join ${esc(ev.video)}</button>` : "<span></span>"}
-        <button class="p-btn d-open" type="button" data-act="open-cal">${ico("calendar")}Open in Calendar</button>
+        <button class="d-btn" type="button" data-act="open-cal">Open in Calendar</button>
+        ${joinable ? `<button class="d-btn primary" type="button" data-join="${ev.id}">${ico("video")}Join ${esc(ev.video)}</button>` : ""}
       </div>`;
   }
 
   function renderPopover(keepScroll) {
     popover.classList.toggle("open", S.open && S.running);
     popover.dataset.calname = S.calName;
-    renderHead(); renderNextUp(); renderGrid(); renderAgenda(keepScroll); renderFoot(); renderDetail();
+    popover.dataset.cstyle = S.cstyle;
+    renderHead(); renderGrid(); renderAgenda(keepScroll); renderFoot(); renderDetail();
   }
 
   function selectDate(k) {
@@ -2075,13 +2055,18 @@
   function selectSet(id, announce) {
     const set = setById(id);
     if (!set) return;
-    S.setId = id; S.eventId = null; S.scrollDate = null;
+    S.setId = id; S.editSet = id; S.eventId = null; S.scrollDate = null;
     refresh(false);
-    if (announce) toast(`Popover shows ${set.name}`);
+    if (announce) toast(`Showing ${set.name}. The menu bar follows.`);
   }
   function join(id) {
     const ev = eventById(id);
     toast(`Would open ${ev.video} for “${ev.title}”. Links are switched off in this demo.`);
+  }
+  function togglePrivacy() {
+    S.manualPrivacy = !S.manualPrivacy;
+    refresh(true);
+    toast(S.manualPrivacy ? "Event text hidden. Only the date icon stays in the menu bar." : "Event text is back in the menu bar.");
   }
 
   popover.addEventListener("click", (e) => {
@@ -2095,9 +2080,9 @@
       else if (a === "today") selectDate(TODAY);
       else if (a === "back") { S.eventId = null; renderDetail(); }
       else if (a === "open-cal") toast("Opens this event in your default calendar app.");
-      else if (a === "settings") openSettings("menubar");
+      else if (a === "settings") openSettings("general");
+      else if (a === "privacy") togglePrivacy();
       else if (a === "sets") openMenu(setMenuItems(), act, { place: "above", align: "center" });
-      else if (a === "source") openMenu(sourceMenuItems(true), act, { place: "above" });
       return;
     }
     const day = e.target.closest(".day");
@@ -2106,7 +2091,7 @@
     if (row) { S.eventId = row.dataset.ev; renderDetail(); }
   });
   popover.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".ev, .nextup")) { e.preventDefault(); S.eventId = e.target.dataset.ev; renderDetail(); }
+    if ((e.key === "Enter" || e.key === " ") && e.target.matches(".ev")) { e.preventDefault(); S.eventId = e.target.dataset.ev; renderDetail(); }
   });
 
   $("#p-agenda").addEventListener("scroll", () => {
@@ -2126,28 +2111,17 @@
      Native menus
      ============================================================ */
   let menu = null;
-
-  function menuHTML(items, path, actions) {
-    return items.map((it, i) => {
-      if (it.sep) return '<div class="menu-sep"></div>';
-      if (it.head) return `<div class="menu-head">${esc(it.head)}</div>`;
-      const id = `${path}${i}`;
-      actions[id] = it;
-      const inner = `<button class="menu-item" type="button" role="${it.checked == null ? "menuitem" : "menuitemcheckbox"}"${it.checked == null ? "" : ` aria-checked="${!!it.checked}"`} data-i="${id}"${it.disabled ? " disabled" : ""}>
-        <span class="mi-check">${it.checked ? ico("check") : ""}</span><span class="mi-label">${esc(it.label)}</span>
-        ${it.key ? `<span class="mi-key">${it.key}</span>` : ""}${it.sub ? `<span class="mi-arrow">${ico("chev-r")}</span>` : ""}
-      </button>`;
-      return it.sub ? `<div class="mi-wrap">${inner}<div class="menu submenu" role="menu">${menuHTML(it.sub, `${id}.`, actions)}</div></div>` : inner;
-    }).join("");
-  }
+  let menuAfter = null;
 
   function openMenu(items, anchor, { place = "below", align = "left", onClose } = {}) {
     closeMenu();
-    const actions = {};
     const el = document.createElement("div");
     el.className = "menu";
     el.setAttribute("role", "menu");
-    el.innerHTML = menuHTML(items, "", actions);
+    el.innerHTML = items.map((it, i) => it.sep ? '<div class="menu-sep"></div>'
+      : `<button class="menu-item" type="button" role="${it.checked == null ? "menuitem" : "menuitemcheckbox"}"${it.checked == null ? "" : ` aria-checked="${!!it.checked}"`} data-i="${i}">
+          <span class="mi-check">${it.checked ? ico("check") : ""}</span><span class="mi-label">${esc(it.label)}</span>${it.key ? `<span class="mi-key">${it.key}</span>` : ""}
+        </button>`).join("");
     $("#menu-layer").appendChild(el);
     const sr = stage.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
     const w = el.offsetWidth, h = el.offsetHeight;
@@ -2157,13 +2131,10 @@
     y = Math.max(36, Math.min(y, sr.height - h - 6));
     el.style.left = `${x}px`;
     el.style.top = `${y}px`;
-    if (x + w + 190 > sr.width) el.classList.add("sub-left");
     el.addEventListener("click", (e) => {
       const btn = e.target.closest(".menu-item");
-      if (!btn || btn.disabled) return;
-      const it = actions[btn.dataset.i];
-      if (it.sub) { btn.parentElement.classList.toggle("open"); return; }
-      const run = it.action;
+      if (!btn) return;
+      const run = items[Number(btn.dataset.i)].action;
       closeMenu(true);
       if (run) run();
       if (menuAfter) { const after = menuAfter; menuAfter = null; after(); }
@@ -2172,7 +2143,6 @@
     item.classList.toggle("active", S.open || !!menu);
   }
 
-  let menuAfter = null;
   function closeMenu(deferAfter) {
     if (!menu) return;
     const { el, onClose } = menu;
@@ -2183,32 +2153,19 @@
   }
 
   const setItems = () => SETS.map((s, i) => ({ label: s.name, checked: s.id === S.setId, key: `⌘${i + 1}`, action: () => selectSet(s.id, true) }));
-  const sourceItems = () => [
-    { label: "Same as Popover", checked: S.source === "follow", action: () => setSource("follow") },
-    { sep: true },
-    ...SETS.map((s) => ({ label: s.name, checked: S.source === s.id, action: () => setSource(s.id) }))
-  ];
-  const sourceMenuItems = (withHead) => (withHead ? [{ head: "Menu Bar Shows" }, ...sourceItems()] : sourceItems());
   const setMenuItems = () => [...setItems(), { sep: true }, { label: "Manage Sets…", action: () => openSettings("sets") }];
   const contextItems = () => [
     ...setItems(),
     { sep: true },
-    { label: "Menu Bar Shows", sub: sourceItems() },
-    { label: "Hide Event Text (Privacy)", checked: S.manualPrivacy, action: () => { S.manualPrivacy = !S.manualPrivacy; refresh(true); toast(S.manualPrivacy ? "Event text hidden. Only the date icon stays in the menu bar." : "Event text is back in the menu bar."); } },
+    { label: "Hide Event Text (Privacy)", checked: S.manualPrivacy, action: togglePrivacy },
     { label: "Countdown Only (Hide Title)", checked: S.countdownOnly, action: () => { S.countdownOnly = !S.countdownOnly; refresh(true); toast(S.countdownOnly ? "The title is hidden. The countdown stays." : "The title is back."); } },
     { sep: true },
     { label: "Refresh Calendars", key: "⌘R", action: () => toast("Calendars refreshed from EventKit.") },
     { label: "Check for Updates…", action: () => toast(`Yotei ${releaseTag} is the latest version.`) },
-    { label: "Settings…", key: "⌘,", action: () => openSettings("menubar") },
+    { label: "Settings…", key: "⌘,", action: () => openSettings("general") },
+    { sep: true },
     { label: "Quit Yotei", key: "⌘Q", action: quit }
   ];
-
-  function setSource(src) {
-    S.source = src;
-    refresh(true);
-    const set = setById(src);
-    toast(set ? `Menu bar pinned to ${set.name}. It never falls back to other calendars.` : "Menu bar follows the popover set.");
-  }
 
   function openContextMenu() {
     if (!S.running) return;
@@ -2258,26 +2215,86 @@
 
   const select = (id, value, options) => `<span class="sel-wrap"><select class="sel" id="${id}" data-set="${id}">${options.map(([v, label]) => `<option value="${v}"${String(v) === String(value) ? " selected" : ""}>${esc(label)}</option>`).join("")}</select>${ico("updown")}</span>`;
   const toggle = (id, on, label) => `<button class="sw" type="button" role="switch" id="${id}" data-toggle="${id}" aria-checked="${!!on}" aria-label="${esc(label)}"></button>`;
+  const segmented = (key, value, options) => `<span class="segc" role="group">${options.map(([v, label]) => `<button type="button" id="${key}-${v}" data-seg="${key}" data-v="${v}" aria-pressed="${v === value}">${esc(label)}</button>`).join("")}</span>`;
   const row = (label, control) => `<div class="fr"><span>${label}</span>${control}</div>`;
+  const checkbox = (attrs, on, label) => `<button class="cb" type="button" role="checkbox" aria-checked="${!!on}" aria-label="${esc(label)}" ${attrs}>${ico("check")}</button>`;
+
+  function paneGeneral() {
+    const preview = CAL_IDS.slice(0, 4).map((c) => `<i class="c" style="${cv(c)}"></i>`).join("");
+    return `<div class="pane">
+      <div class="fsec">Calendar</div>
+      <div class="fg">
+        ${row("Default calendar app", select("calApp", "calendar", [["calendar", "Calendar"]]))}
+        ${row("First day of week", select("firstWeekday", S.firstWeekday, [[0, "Sunday"], [1, "Monday"], [6, "Saturday"]]))}
+      </div>
+      <div class="fsec">Popover</div>
+      <div class="fg">
+        ${row("Calendar name", segmented("calName", S.calName, [["hover", "On Hover"], ["always", "Always"], ["never", "Off"]]))}
+        ${row(`Calendar colors <span class="dots">${preview}</span>`, segmented("cstyle", S.cstyle, [["subtle", "Subtle"], ["balanced", "Balanced"], ["vibrant", "Vibrant"]]))}
+        ${row("Transparency", `<span class="rng"><input type="range" id="transparency" min="0" max="60" step="1" value="${S.transparency}" aria-label="Popover transparency" /><output id="transparencyOut">${S.transparency}%</output></span>`)}
+      </div>
+      <p class="fnote">Hover an event row to see its calendar name. Colors apply to all-day pills in the popover.</p>
+      <div class="fsec">Startup</div>
+      <div class="fg">${row("Launch Yotei at login", toggle("launchAtLogin", S.launchAtLogin, "Launch Yotei at login"))}</div>
+      <div class="fsec">Updates</div>
+      <div class="fg">
+        ${row("Automatically check for updates", toggle("autoCheck", S.autoCheck, "Automatically check for updates"))}
+        ${row("Automatically download updates", toggle("autoDownload", S.autoDownload, "Automatically download updates"))}
+        ${row(`Version ${esc(releaseTag.replace(/^v/, ""))}`, '<button class="w-btn" type="button" data-update>Check Now</button>')}
+      </div>
+    </div>`;
+  }
+
+  function paneSets() {
+    const set = setById(S.editSet) || SETS[0];
+    const inMenuBar = set.cals.filter((c) => !set.mbx.includes(c)).length;
+    return `<div class="sets">
+      <div class="sets-side" role="listbox" aria-label="Calendar Sets">
+        ${SETS.map((s, i) => `<button class="set-row" type="button" role="option" aria-selected="${s.id === set.id}" data-edit="${s.id}"><span class="stack">${s.cals.filter((c) => !CALS[c].reminder).slice(0, 3).map((c) => `<i class="c" style="${cv(c)}"></i>`).join("")}</span><span>${esc(s.name)}</span><small>⌘${i + 1}</small></button>`).join("")}
+      </div>
+      <div class="sets-main">
+        <div class="sets-top">
+          <h3>${esc(set.name)}</h3>
+          <p>${set.cals.length} of ${CAL_IDS.length} calendars in the popover · ${inMenuBar} in the menu bar</p>
+        </div>
+        <div class="cols cols-h"><span>CALENDAR</span><span>POPOVER</span><span>MENU BAR</span><span>ICON</span></div>
+        <div class="sets-scroll" id="sets-scroll">
+          ${ACCOUNTS.map((acct) => {
+            const ids = CAL_IDS.filter((c) => CALS[c].account === acct.name);
+            return `<div class="acct-h">${ico(acct.icon)}<span>${esc(acct.name)}</span>${set.all ? "" : `<button type="button" data-bulk="all" data-acct="${esc(acct.name)}">All</button><button type="button" data-bulk="none" data-acct="${esc(acct.name)}">None</button>`}</div>
+            <div class="fg">${ids.map((c) => {
+              const on = set.cals.includes(c), cal = CALS[c];
+              return `<div class="cols cal-row c${on ? "" : " off"}" style="${cv(c)}">
+                <span><i></i>${esc(cal.name)}</span>
+                <span>${checkbox(`data-cal="${c}" id="cal-${c}"${set.all ? " disabled" : ""}`, on, `Show ${cal.name} in the popover`)}</span>
+                <span>${on ? checkbox(`data-mb="${c}" id="mb-${c}"`, !set.mbx.includes(c), `Show ${cal.name} in the menu bar`) : '<span class="dash"></span>'}</span>
+                <span><span class="icn${cal.icon ? " tint" : ""}">${cal.reminder ? ico("check") : ico(cal.icon || acct.icon)}</span></span>
+              </div>`;
+            }).join("")}</div>`;
+          }).join("")}
+        </div>
+        <div class="sets-hint"><span class="kc">⌘1</span>to<span class="kc">⌘9</span>switch sets while the popover is open</div>
+      </div>
+    </div>`;
+  }
 
   function paneMenuBar() {
-    const light = S.appearance === "light";
+    const c = clock(S.now);
     return `<div class="pane">
       <div class="prev">
-        <div class="prev-bar${light ? " is-light" : ""}"><span class="t-wrap">${tickerHTML(S.style, S.previewPrivacy)}</span>${ico("wifi")}${ico("battery")}</div>
+        <div class="prev-desk"><div class="prev-bar"><b>Finder</b><span>File</span><span>Edit</span><span class="t-wrap">${tickerHTML(S.style, S.previewPrivacy)}</span>${ico("wifi")}${ico("battery", "batt")}<span>Tue ${c.t} ${c.ap}</span></div></div>
         <div class="prev-foot">
-          <label><button class="cb" type="button" role="checkbox" id="previewPrivacy" data-toggle="previewPrivacy" aria-checked="${S.previewPrivacy}">${ico("check")}</button>Preview privacy mode</label>
+          <label>${checkbox('id="previewPrivacy" data-toggle="previewPrivacy"', S.previewPrivacy, "Preview privacy mode")}Preview privacy mode</label>
           <span>${esc(STYLES.find((s) => s.id === S.style).name)}</span>
         </div>
       </div>
 
-      <div class="fsec">Display</div>
+      <div class="fsec" style="margin-top:20px">Display</div>
       <div class="fg">
         ${row("Show", select("showMode", S.showMode, [["event", "Date Icon + Next Event"], ["date", "Date Icon Only"]]))}
         ${row("Style", select("style", S.style, STYLES.map((s) => [s.id, s.name])))}
-        ${row("Events from", select("source", S.source, [["follow", "Same as Popover"], ...SETS.map((s) => [s.id, s.name])]))}
       </div>
-      <p class="fnote">${S.source === "follow" ? "The menu bar follows the set shown in the popover." : "Only events from this set appear in the menu bar."}</p>
+      <p class="fnote">The menu bar follows the active Calendar Set. Hide single calendars from it in Calendar Sets.</p>
 
       <div class="fsec">Upcoming Events</div>
       <div class="fg">
@@ -2296,57 +2313,18 @@
     </div>`;
   }
 
-  function paneSets() {
-    const set = setById(S.editSet) || SETS[0];
-    return `<div class="sets">
-      <div class="sets-side" role="listbox" aria-label="Calendar Sets">
-        ${SETS.map((s, i) => `<button class="set-row" type="button" role="option" aria-selected="${s.id === set.id}" data-edit="${s.id}"><span>${esc(s.name)}</span>${S.source === s.id ? ico("menubar") : ""}<small>⌘${i + 1}</small></button>`).join("")}
-        <div class="sets-foot">⌘1–⌘9 switch sets in the popover. Drag to reorder.</div>
-      </div>
-      <div class="sets-main">
-        <div class="sets-top">
-          <h3><span>${esc(set.name)}</span><small>${set.cals.length} of ${CAL_IDS.length} calendars</small></h3>
-          <label>Show this set in the menu bar ${toggle("pinSet", S.source === set.id, "Show this set in the menu bar")}</label>
-        </div>
-        ${ACCOUNTS.map((acct) => {
-          const ids = CAL_IDS.filter((c) => CALS[c].account === acct.name);
-          return `<div class="acct">
-            <div class="acct-h"><span class="chipico">${ico(acct.icon)}</span><span>${esc(acct.name)}</span>${set.all ? "" : `<button type="button" data-bulk="all" data-acct="${esc(acct.name)}">All</button><button type="button" data-bulk="none" data-acct="${esc(acct.name)}">None</button>`}</div>
-            <div class="fg">${ids.map((c) => `<label class="cal-row" style="--c:${CALS[c].color}"><button class="cb" type="button" role="checkbox" aria-checked="${set.cals.includes(c)}" data-cal="${c}"${set.all ? " disabled" : ""} aria-label="${esc(CALS[c].name)}">${ico("check")}</button><i></i><span>${esc(CALS[c].name)}</span>${ico(CALS[c].icon || acct.icon, CALS[c].icon ? "tint" : "")}</label>`).join("")}</div>
-          </div>`;
-        }).join("")}
-        <div style="height:16px"></div>
-      </div>
-    </div>`;
-  }
-
-  function paneGeneral() {
-    return `<div class="pane">
-      <div class="fsec" style="margin-top:0">Calendar</div>
-      <div class="fg">
-        ${row("Default calendar app", select("calApp", "calendar", [["calendar", "Calendar"]]))}
-        ${row("First day of week", select("firstWeekday", S.firstWeekday, [[0, "Sunday"], [1, "Monday"], [6, "Saturday"]]))}
-        ${row("Calendar name on events", select("calName", S.calName, [["hover", "On Hover"], ["always", "Always"], ["never", "Off"]]))}
-      </div>
-      <div class="fsec">Startup</div>
-      <div class="fg">${row("Launch Yotei at login", toggle("launchAtLogin", S.launchAtLogin, "Launch Yotei at login"))}</div>
-      <div class="fsec">Updates</div>
-      <div class="fg">
-        ${row("Automatically check for updates", toggle("autoCheck", S.autoCheck, "Automatically check for updates"))}
-        ${row("Automatically download updates", toggle("autoDownload", S.autoDownload, "Automatically download updates"))}
-        ${row(`Version ${esc(releaseTag.replace(/^v/, ""))}`, '<button class="p-btn d-open" type="button" data-update style="background:var(--pop-fill);color:var(--pop-fg)">Check Now</button>')}
-      </div>
-    </div>`;
-  }
-
   function renderSettings() {
     win.classList.toggle("open", S.settingsOpen && S.running);
     win.dataset.tab = S.tab;
     $("#win-title").textContent = TAB_TITLES[S.tab];
     $$(".tab", win).forEach((t) => t.setAttribute("aria-selected", String(t.dataset.tab === S.tab)));
-    const body = $("#win-body"), top = body.scrollTop, focusId = document.activeElement && win.contains(document.activeElement) ? document.activeElement.id : "";
+    const body = $("#win-body"), top = body.scrollTop;
+    const inner = $("#sets-scroll"), innerTop = inner ? inner.scrollTop : 0;
+    const focusId = document.activeElement && win.contains(document.activeElement) ? document.activeElement.id : "";
     body.innerHTML = S.tab === "menubar" ? paneMenuBar() : S.tab === "sets" ? paneSets() : paneGeneral();
     body.scrollTop = top;
+    const next = $("#sets-scroll");
+    if (next) next.scrollTop = innerTop;
     if (focusId) { const el = document.getElementById(focusId); if (el) el.focus({ preventScroll: true }); }
   }
 
@@ -2364,27 +2342,29 @@
     if (e.target.closest("[data-update]")) { toast(`Yotei ${releaseTag} is the latest version.`); return; }
     const edit = e.target.closest("[data-edit]");
     if (edit) { S.editSet = edit.dataset.edit; renderSettings(); return; }
-    const bulk = e.target.closest("[data-bulk]");
-    const calBox = e.target.closest("[data-cal]") || (e.target.closest(".cal-row") && $("[data-cal]", e.target.closest(".cal-row")));
+    const seg = e.target.closest("[data-seg]");
+    if (seg) { S[seg.dataset.seg] = seg.dataset.v; refresh(true); return; }
     const set = setById(S.editSet);
+    const bulk = e.target.closest("[data-bulk]");
     if (bulk && set && !set.all) {
       const ids = CAL_IDS.filter((c) => CALS[c].account === bulk.dataset.acct);
       set.cals = bulk.dataset.bulk === "all" ? CAL_IDS.filter((c) => set.cals.includes(c) || ids.includes(c)) : set.cals.filter((c) => !ids.includes(c));
       refresh(true); return;
     }
+    const mb = e.target.closest("[data-mb]");
+    if (mb && set) {
+      const c = mb.dataset.mb;
+      set.mbx = set.mbx.includes(c) ? set.mbx.filter((x) => x !== c) : [...set.mbx, c];
+      refresh(true); return;
+    }
+    const calBox = e.target.closest("[data-cal]");
     if (calBox && set && !set.all) {
-      e.preventDefault();
       const c = calBox.dataset.cal;
       set.cals = set.cals.includes(c) ? set.cals.filter((x) => x !== c) : CAL_IDS.filter((x) => set.cals.includes(x) || x === c);
       refresh(true); return;
     }
     const tg = e.target.closest("[data-toggle]");
-    if (tg) {
-      const k = tg.dataset.toggle;
-      if (k === "pinSet") S.source = S.source === S.editSet ? "follow" : S.editSet;
-      else S[k] = !S[k];
-      refresh(true);
-    }
+    if (tg) { S[tg.dataset.toggle] = !S[tg.dataset.toggle]; refresh(true); }
   });
   win.addEventListener("change", (e) => {
     const sel = e.target.closest("[data-set]");
@@ -2395,12 +2375,17 @@
     refresh(true);
   });
   win.addEventListener("input", (e) => {
-    if (e.target.id !== "maxTitle") return;
-    S.maxTitle = Number(e.target.value);
-    $("#maxTitleOut").textContent = `${S.maxTitle} chars`;
-    renderBar(); renderDeck(); layoutBar();
-    const wrap = $(".prev-bar .t-wrap", win);
-    if (wrap) wrap.innerHTML = tickerHTML(S.style, S.previewPrivacy);
+    if (e.target.id === "maxTitle") {
+      S.maxTitle = Number(e.target.value);
+      $("#maxTitleOut").textContent = `${S.maxTitle} chars`;
+      renderBar(); renderDeck(); layoutBar();
+      const wrap = $(".prev-bar .t-wrap", win);
+      if (wrap) wrap.innerHTML = tickerHTML(S.style, S.previewPrivacy);
+    } else if (e.target.id === "transparency") {
+      S.transparency = Number(e.target.value);
+      $("#transparencyOut").textContent = `${S.transparency}%`;
+      renderBar();
+    }
   });
 
   // Drag the window by its title bar.
@@ -2489,11 +2474,18 @@
     if (!S.running) relaunch();
     const what = chip.dataset.try;
     if (what === "context") openContextMenu();
-    else if (what === "decouple") {
+    else if (what === "exclude") {
       closeMenu();
-      Object.assign(S, { source: "work", setId: "personal", open: true, eventId: null, manualPrivacy: false, sharing: false, showMode: "event", now: at(10, 15), selDate: TODAY, scrollDate: null, viewY: 2026, viewM: 11 });
+      const set = setById("wp");
+      const hide = !set.mbx.includes("product");
+      set.mbx = hide ? [...set.mbx, "product"] : set.mbx.filter((c) => c !== "product");
+      if (!set.cals.includes("product")) set.cals = CAL_IDS.filter((c) => set.cals.includes(c) || c === "product");
+      Object.assign(S, { setId: "wp", editSet: "wp", open: true, eventId: null, manualPrivacy: false, sharing: false, countdownOnly: false, showMode: "event", now: at(10, 15), selDate: TODAY, scrollDate: null, viewY: 2026, viewM: 11 });
+      if (stage.clientWidth >= 1080) { S.settingsOpen = true; S.tab = "sets"; }
       refresh(false);
-      toast("The menu bar stays on Work. The popover shows Personal, with Next Up pinned on top.");
+      toast(hide
+        ? "Product Team is out of the menu bar. The ticker moves to Architecture Deep Dive, and the popover still lists Design Review."
+        : "Product Team is back in the menu bar.");
     } else if (what === "share") { closeMenu(); setSharing(!S.sharing); }
     else if (what === "notch") {
       closeMenu();
@@ -2513,7 +2505,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3600);
   }
 
   function refresh(keepScroll) {
@@ -2529,6 +2521,11 @@
   stage.addEventListener("pointerleave", () => { stageHot = false; });
   popover.addEventListener("pointerenter", () => { popHot = true; });
   popover.addEventListener("pointerleave", () => { popHot = false; });
+
+  function joinNext() {
+    const next = EVENTS.filter((ev) => ev.date === TODAY && ev.video && !ev.declined && activeSet().cals.includes(ev.cal) && evState(ev) !== "past").sort((a, b) => a.s - b.s)[0];
+    if (next) join(next.id);
+  }
 
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
@@ -2546,14 +2543,15 @@
       selectSet(SETS[digit - 1].id, true);
       return;
     }
-    if (e.metaKey) return;
-    const inPopover = S.open && (popHot || popover.contains(document.activeElement));
-    if (e.key.toLowerCase() === "t" && S.open) { selectDate(TODAY); return; }
-    if (e.key.toLowerCase() === "j" && S.open) {
-      const next = EVENTS.filter((ev) => ev.date === TODAY && ev.video && !ev.declined && activeSet().cals.includes(ev.cal) && evState(ev) !== "past").sort((a, b) => a.s - b.s)[0];
-      if (next) join(next.id);
+    const key = e.key.toLowerCase();
+    if (e.metaKey) {
+      if (key === "j" && S.open) { e.preventDefault(); joinNext(); }
+      else if (key === ",") { e.preventDefault(); openSettings("general"); }
       return;
     }
+    const inPopover = S.open && (popHot || popover.contains(document.activeElement));
+    if (key === "t" && S.open) { selectDate(TODAY); return; }
+    if (key === "j" && S.open) { joinNext(); return; }
     if (!inPopover || S.eventId) return;
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
     if (step) { e.preventDefault(); selectDate(addDays(S.scrollDate || S.selDate, step)); return; }
@@ -2572,7 +2570,7 @@
   });
 
   /* ============================================================
-     Landing page: copy buttons and latest release
+     Landing page: copy buttons, latest release, reveal on scroll
      ============================================================ */
   $$(".copy").forEach((btn) => btn.addEventListener("click", async () => {
     const label = $("span", btn);
@@ -2596,15 +2594,29 @@
     .then((data) => {
       if (!data || !data.tag_name) return;
       releaseTag = data.tag_name;
-      $("#version-badge").textContent = `${releaseTag} · Free and open source · macOS 15+`;
+      $("#version-badge").textContent = releaseTag;
       const dmg = (data.assets || []).find((a) => a.name && a.name.endsWith(".dmg"));
       if (dmg && dmg.browser_download_url) {
         ["nav-download-btn", "hero-download-btn", "install-download-btn", "dock-download-btn"].forEach((id) => { $(`#${id}`).href = dmg.browser_download_url; });
-        $("#download-label").textContent = `Download ${releaseTag} (.dmg)`;
+        $("#download-label").textContent = `Download ${releaseTag} for macOS`;
       }
       if (S.settingsOpen && S.tab === "general") renderSettings();
     })
     .catch(() => {});
+
+  const reveals = $$(".reveal");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("in");
+        io.unobserve(entry.target);
+      }
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+    reveals.forEach((el) => io.observe(el));
+  } else {
+    reveals.forEach((el) => el.classList.add("in"));
+  }
 
   /* ============================================================
      Boot
@@ -2612,6 +2624,7 @@
   S.settingsOpen = stage.clientWidth >= 1080;
   S.crowded = stage.clientWidth >= 760;
   refresh(false);
+  $$("[data-spec]").forEach((el) => { el.innerHTML = tickerHTML(el.dataset.spec, el.dataset.specPrivacy === "1"); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { renderDeck(); layoutBar(); });
   item.addEventListener("pointerenter", () => item.classList.remove("pulse"), { once: true });
 })();

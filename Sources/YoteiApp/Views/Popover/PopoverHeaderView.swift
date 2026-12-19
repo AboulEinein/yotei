@@ -4,8 +4,6 @@ import YoteiCore
 struct PopoverHeaderView: View {
     let store: YoteiStore
 
-    @State private var isHoveringPrev = false
-    @State private var isHoveringNext = false
     @State private var isHoveringToday = false
 
     private var monthName: String {
@@ -22,17 +20,19 @@ struct PopoverHeaderView: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 4) {
+        HStack(alignment: .center, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(monthName)
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 17, weight: .semibold))
+                    .tracking(-0.35)
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 Text(yearString)
-                    .font(.system(size: 20, weight: .regular))
+                    .font(.system(size: 17, weight: .regular))
+                    .tracking(-0.35)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
 
@@ -42,60 +42,42 @@ struct PopoverHeaderView: View {
                 Button {
                     store.jumpToToday()
                 } label: {
-                    Text("Today")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(isHoveringToday ? .primary : .secondary)
-                        .padding(.horizontal, 6)
-                        .frame(height: 22)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(isHoveringToday ? Color.primary.opacity(0.08) : Color.clear)
-                        )
-                        .contentShape(Rectangle())
+                    HStack(spacing: 4) {
+                        Circle()
+                            .fill(YoteiPalette.today)
+                            .frame(width: 5, height: 5)
+
+                        Text("Today")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(isHoveringToday ? .primary : .secondary)
+                    }
+                    .padding(.horizontal, 8)
+                    .frame(height: 22)
+                    .background(
+                        Capsule()
+                            .fill(isHoveringToday ? YoteiPalette.controlFillHover : YoteiPalette.controlFill)
+                    )
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .onHover { isHoveringToday = $0 }
                 .help("Jump to Today (T)")
+                .padding(.trailing, 4)
             }
 
-            HStack(spacing: 1) {
-                Button {
-                    store.navigateMonth(by: -1)
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(isHoveringPrev ? Color.primary.opacity(0.08) : Color.clear)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { isHoveringPrev = $0 }
-                .help("Previous Month (⌘←)")
-
-                Button {
-                    store.navigateMonth(by: 1)
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(isHoveringNext ? Color.primary.opacity(0.08) : Color.clear)
-                        )
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .onHover { isHoveringNext = $0 }
-                .help("Next Month (⌘→)")
+            YoteiIconButton(systemName: "chevron.left") {
+                store.navigateMonth(by: -1)
             }
+            .help("Previous Month (⌘←)")
+
+            YoteiIconButton(systemName: "chevron.right") {
+                store.navigateMonth(by: 1)
+            }
+            .help("Next Month (⌘→)")
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 10)
-        .padding(.bottom, 4)
+        .padding(.leading, 14)
+        .padding(.trailing, 9)
+        .padding(.top, 12)
+        .padding(.bottom, 6)
     }
 }
