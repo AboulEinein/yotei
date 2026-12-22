@@ -3,11 +3,13 @@ import YoteiCore
 
 struct MonthGridView: View {
     let grid: MonthGrid
+    let calendar: Calendar
     var colorStyle: CalendarColorStyle = .vibrant
     let onSelectDate: (Date) -> Void
 
-    private static let rowHeight: CGFloat = 29.5
-    private static let dayCircle: CGFloat = 24
+    /// Leaves 4.5pt between a day's dots and the selected-week capsule on the row below.
+    private static let rowHeight: CGFloat = 32
+    private static let dayCircle: CGFloat = 22
 
     /// Column index (0...6) of today's weekday when today is visible in the displayed month.
     private var todayColumnIndex: Int? {
@@ -26,11 +28,12 @@ struct MonthGridView: View {
                         .tracking(0.6)
                         .foregroundStyle(
                             index == todayColumnIndex
-                                ? AnyShapeStyle(YoteiPalette.today)
-                                : AnyShapeStyle(.tertiary)
+                                ? YoteiPalette.today
+                                : YoteiPalette.textSecondary
                         )
                         .frame(maxWidth: .infinity)
                         .frame(height: 16)
+                        .accessibilityHidden(true)
                 }
             }
 
@@ -48,6 +51,7 @@ struct MonthGridView: View {
                             ForEach(week) { day in
                                 MonthGridDayCell(
                                     day: day,
+                                    calendar: calendar,
                                     circleSize: Self.dayCircle,
                                     colorStyle: colorStyle,
                                     onSelect: { onSelectDate(day.date) }
@@ -58,6 +62,9 @@ struct MonthGridView: View {
                     .frame(height: Self.rowHeight)
                 }
             }
+            // A new month replaces the cells outright, so hover state and color fades do not carry over.
+            .id(grid.monthStart)
+            .transition(.identity)
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 5)
@@ -66,6 +73,7 @@ struct MonthGridView: View {
 
 private struct MonthGridDayCell: View {
     let day: MonthGridDay
+    let calendar: Calendar
     let circleSize: CGFloat
     let colorStyle: CalendarColorStyle
     let onSelect: () -> Void
@@ -77,7 +85,7 @@ private struct MonthGridDayCell: View {
         if day.isToday {
             return day.isSelected ? .white : YoteiPalette.today
         }
-        return .primary
+        return isDimmed ? YoteiPalette.textSecondary : .primary
     }
 
     private var dayNumberWeight: Font.Weight {
@@ -89,7 +97,7 @@ private struct MonthGridDayCell: View {
 
     private var circleFill: Color {
         if day.isToday && day.isSelected {
-            return YoteiPalette.today
+            return YoteiPalette.todayFill
         }
         if day.isSelected {
             return Color.primary.opacity(0.15)
@@ -125,9 +133,9 @@ private struct MonthGridDayCell: View {
                     }
                 }
                 .frame(height: 3.5)
+                .opacity(isDimmed ? 0.45 : 1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .opacity(isDimmed ? 0.3 : 1.0)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -136,10 +144,18 @@ private struct MonthGridDayCell: View {
     }
 
     private var accessibilitySummary: String {
-        if day.eventCount == 0 {
-            return "Day \(day.dayNumber), no events"
+        var parts = [YoteiDateFormatting.accessibilityDay(for: day.date, calendar: calendar)]
+        if day.isToday {
+            parts.append("Today")
         }
-        let suffix = day.eventCount == 1 ? "event" : "events"
-        return "Day \(day.dayNumber), \(day.eventCount) \(suffix)"
+        if day.isSelected {
+            parts.append("Selected")
+        }
+        switch day.eventCount {
+        case 0: parts.append("no events")
+        case 1: parts.append("1 event")
+        default: parts.append("\(day.eventCount) events")
+        }
+        return parts.joined(separator: ", ")
     }
 }

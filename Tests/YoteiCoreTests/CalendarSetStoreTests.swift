@@ -45,7 +45,6 @@ struct CalendarSetStoreTests {
         let store2 = CalendarSetStore(storageURL: url)
         #expect(store2.sets.count == 3)
         #expect(store2.activeSetID == personal.id)
-        #expect(store2.preferences.menuBarSource == .followActiveSet)
         #expect(store2.set(withID: work.id)?.menuBarExcludedCalendarIDs == ["cal-w2"])
         #expect(store2.set(withID: personal.id)?.menuBarExcludedCalendarIDs.isEmpty == true)
         #expect(store2.preferences.firstWeekday == .monday)
@@ -53,20 +52,16 @@ struct CalendarSetStoreTests {
         #expect(store2.preferences.privacyCountdownOnly == true)
     }
 
-    @Test("Deleting active set falls back to All Calendars and deleting pinned menu bar set reverts to followActiveSet")
+    @Test("Deleting active set falls back to All Calendars")
     func enforcesDeletionSafetyInvariants() {
         let store = CalendarSetStore(storageURL: nil)
         let work = store.createSet(name: "Work", calendarIDs: ["cal-work"])
         let personal = store.createSet(name: "Personal", calendarIDs: ["cal-personal"])
 
-        // Activate and pin the Work set.
         store.selectSet(id: work.id)
-        store.updatePreferences { $0.menuBarSource = .set(work.id) }
-
         store.deleteSet(id: work.id)
 
         #expect(store.activeSetID == store.allCalendarsSet.id)
-        #expect(store.preferences.menuBarSource == .followActiveSet)
         #expect(store.sets.contains(where: { $0.id == personal.id }))
     }
 
@@ -127,7 +122,6 @@ struct CalendarSetStoreTests {
 
         let workSet = setStore.sets.first { $0.name == "Work" }!
         setStore.selectSet(id: workSet.id)
-        #expect(yotei.isMenuBarDecoupled == false)
         let initialTicker = try #require(yotei.menuBarTicker.tickerEvent)
         #expect(initialTicker.event.title == "Design Review")
 

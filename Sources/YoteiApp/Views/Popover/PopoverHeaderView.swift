@@ -32,7 +32,7 @@ struct PopoverHeaderView: View {
                     .font(.system(size: 17, weight: .regular))
                     .tracking(-0.35)
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .lineLimit(1)
             }
 
@@ -49,7 +49,7 @@ struct PopoverHeaderView: View {
 
                         Text("Today")
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(isHoveringToday ? .primary : .secondary)
+                            .foregroundStyle(isHoveringToday ? Color.primary : YoteiPalette.textSecondary)
                     }
                     .padding(.horizontal, 8)
                     .frame(height: 22)
@@ -65,12 +65,12 @@ struct PopoverHeaderView: View {
                 .padding(.trailing, 4)
             }
 
-            YoteiIconButton(systemName: "chevron.left") {
+            YoteiIconButton(systemName: "chevron.left", label: "Previous Month") {
                 store.navigateMonth(by: -1)
             }
             .help("Previous Month (⌘←)")
 
-            YoteiIconButton(systemName: "chevron.right") {
+            YoteiIconButton(systemName: "chevron.right", label: "Next Month") {
                 store.navigateMonth(by: 1)
             }
             .help("Next Month (⌘→)")

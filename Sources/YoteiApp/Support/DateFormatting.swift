@@ -39,6 +39,12 @@ enum YoteiDateFormatting {
         return formatter
     }()
 
+    private static let accessibilityDayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate("EEEEMMMMd")
+        return formatter
+    }()
+
     static func monthName(for date: Date, calendar: Calendar = .current) -> String {
         monthNameFormatter.calendar = calendar
         monthNameFormatter.timeZone = calendar.timeZone
@@ -104,6 +110,15 @@ enum YoteiDateFormatting {
         )
     }
 
+    static func timeRange(for event: CalendarEvent, onDay day: Date, calendar: Calendar = .current) -> String {
+        EventFormatting.timeRange(
+            for: event,
+            onDay: day,
+            calendar: calendar,
+            locale: calendar.locale ?? .autoupdatingCurrent
+        )
+    }
+
     static func detailDateLine(for event: CalendarEvent, calendar: Calendar = .current) -> String {
         detailDateFormatter.calendar = calendar
         detailDateFormatter.timeZone = calendar.timeZone
@@ -117,6 +132,14 @@ enum YoteiDateFormatting {
             return "\(detailDateFormatter.string(from: event.startDate)) · All-day"
         }
 
+        if spansMultipleDays(event, calendar: calendar) {
+            shortDayDateFormatter.calendar = calendar
+            shortDayDateFormatter.timeZone = calendar.timeZone
+            let start = "\(shortDayDateFormatter.string(from: event.startDate)), \(compactTime(event.startDate, calendar: calendar))"
+            let end = "\(shortDayDateFormatter.string(from: event.endDate)), \(compactTime(event.endDate, calendar: calendar))"
+            return "\(start) –\n\(end) (\(humanDuration(from: event.startDate, to: event.endDate)))"
+        }
+
         let dateText = detailDateFormatter.string(from: event.startDate)
         let startText = compactTime(event.startDate, calendar: calendar)
         if abs(event.endDate.timeIntervalSince(event.startDate)) < 60 {
@@ -125,6 +148,19 @@ enum YoteiDateFormatting {
         let endText = compactTime(event.endDate, calendar: calendar)
         let duration = humanDuration(from: event.startDate, to: event.endDate)
         return "\(dateText)\n\(startText) – \(endText) (\(duration))"
+    }
+
+    /// Whether a timed event ends on a later day. Ending exactly at the next midnight does not count.
+    private static func spansMultipleDays(_ event: CalendarEvent, calendar: Calendar) -> Bool {
+        guard event.endDate > event.startDate else { return false }
+        return !calendar.isDate(event.startDate, inSameDayAs: event.endDate.addingTimeInterval(-1))
+    }
+
+    /// Spoken date for a month grid cell (e.g. `"Tuesday, December 22"`).
+    static func accessibilityDay(for date: Date, calendar: Calendar) -> String {
+        accessibilityDayFormatter.calendar = calendar
+        accessibilityDayFormatter.timeZone = calendar.timeZone
+        return accessibilityDayFormatter.string(from: date)
     }
 
     static func humanDuration(from startDate: Date, to endDate: Date) -> String {

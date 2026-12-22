@@ -64,8 +64,6 @@ public struct MenuBarTickerEvent: Sendable, Hashable {
     /// `true` when the event is live or imminent (within 15 minutes; drives `dotBadge` pill).
     public let isImminentOrLive: Bool
     public let tickerStyle: MenuBarTickerStyle
-    /// `true` when the menu bar is pinned to a different Calendar Set and this event is not visible in the active popover set.
-    public let isHiddenFromActivePopoverSet: Bool
     public let isPrivacyCountdownOnly: Bool
 
     public init(
@@ -80,7 +78,6 @@ public struct MenuBarTickerEvent: Sendable, Hashable {
         isWithinProximityWindow: Bool = true,
         isImminentOrLive: Bool = false,
         tickerStyle: MenuBarTickerStyle = .stacked,
-        isHiddenFromActivePopoverSet: Bool,
         isPrivacyCountdownOnly: Bool
     ) {
         self.event = event
@@ -94,7 +91,6 @@ public struct MenuBarTickerEvent: Sendable, Hashable {
         self.isWithinProximityWindow = isWithinProximityWindow
         self.isImminentOrLive = isImminentOrLive
         self.tickerStyle = tickerStyle
-        self.isHiddenFromActivePopoverSet = isHiddenFromActivePopoverSet
         self.isPrivacyCountdownOnly = isPrivacyCountdownOnly
     }
 }
@@ -167,13 +163,22 @@ public enum ScheduleEngine {
         calendarSet: CalendarSet? = nil,
         calendar: Calendar = .current
     ) -> [DayScheduleSection] {
-        let filteredEvents: [CalendarEvent]
-        if let calendarSet {
-            filteredEvents = events.filter { calendarSet.includes(calendarID: $0.calendarID) }
-        } else {
-            filteredEvents = events
-        }
+        buildSections(
+            selectedDate: selectedDate,
+            now: now,
+            horizonDays: horizonDays,
+            dayIndex: EventDayIndex(events: events, calendarSet: calendarSet, calendar: calendar)
+        )
+    }
 
+    /// Builds day schedule sections from an existing day index, using the index's calendar.
+    public static func buildSections(
+        selectedDate: Date,
+        now: Date,
+        horizonDays: Int = 7,
+        dayIndex: EventDayIndex
+    ) -> [DayScheduleSection] {
+        let calendar = dayIndex.calendar
         let selectedDay = calendar.startOfDay(for: selectedDate)
         let todayDay = calendar.startOfDay(for: now)
         let clampedHorizon = max(0, horizonDays)
@@ -185,9 +190,7 @@ public enum ScheduleEngine {
             let rawDay = calendar.date(byAdding: .day, value: offset, to: selectedDay) ?? selectedDay
             let dayStart = calendar.startOfDay(for: rawDay)
 
-            let dayEvents = filteredEvents.filter {
-                EventDateSpan.overlaps(event: $0, day: dayStart, calendar: calendar)
-            }
+            let dayEvents = dayIndex.events(on: dayStart)
 
             let allDayRaw = dayEvents
                 .filter(\.isAllDay)
@@ -334,13 +337,6 @@ public enum ScheduleEngine {
             return .noUpcomingEvent
         }
 
-        let isHiddenFromPopover: Bool
-        if let activePopoverSet {
-            isHiddenFromPopover = !activePopoverSet.includes(calendarID: selected.calendarID)
-        } else {
-            isHiddenFromPopover = false
-        }
-
         let timeState = eventTimeState(for: selected, now: now, calendar: calendar)
         let isLive = selected.isAllDay
             ? timeState == .inProgress
@@ -414,7 +410,6 @@ public enum ScheduleEngine {
                 isWithinProximityWindow: isWithinProximityWindow,
                 isImminentOrLive: isImminentOrLive,
                 tickerStyle: preferences.menuBarTickerStyle,
-                isHiddenFromActivePopoverSet: isHiddenFromPopover,
                 isPrivacyCountdownOnly: preferences.privacyCountdownOnly
             )
         )

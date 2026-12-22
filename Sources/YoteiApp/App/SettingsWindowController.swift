@@ -48,6 +48,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var tabViewController: SettingsTabViewController?
 
+    static func windowTitle(for tab: SettingsTab) -> String {
+        YoteiBuildEnvironment.isDevBuild ? "\(tab.title) [DEV]" : tab.title
+    }
+
     init(store: YoteiStore, updateController: UpdateController) {
         self.store = store
         self.updateController = updateController
@@ -55,6 +59,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     }
 
     func open(tab: SettingsTab = .calendarSets) {
+        YoteiActions.invalidateCalendarApps()
         if NSApp.activationPolicy() != .regular {
             NSApp.setActivationPolicy(.regular)
         }
@@ -75,6 +80,10 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 
     func close() {
         window?.close()
+    }
+
+    func windowDidEndLiveResize(_ notification: Notification) {
+        tabViewController?.rememberResizedContentSize()
     }
 
     func windowWillClose(_ notification: Notification) {
@@ -100,7 +109,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = SettingsTab.calendarSets.title
+        window.title = Self.windowTitle(for: .calendarSets)
         window.toolbarStyle = .preference
         window.contentViewController = tabController
         window.isReleasedWhenClosed = false
@@ -119,6 +128,12 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
 private final class SettingsTabViewController: NSTabViewController {
     private let store: YoteiStore
     private let updateController: UpdateController
+    /// Content size the user gave the resizable Calendar Sets tab, restored when returning to it.
+    private var calendarSetsContentSize = SettingsTab.calendarSets.preferredContentSize
+
+    /// Gap between the content height limit and the screen's visible height, which covers the
+    /// title bar and toolbar so the window stays clear of the Dock.
+    private static let screenVerticalMargin: CGFloat = 96
 
     init(store: YoteiStore, updateController: UpdateController) {
         self.store = store
@@ -159,7 +174,8 @@ private final class SettingsTabViewController: NSTabViewController {
 
     private func makeTabItem<V: View>(tab: SettingsTab, rootView: V) -> NSTabViewItem {
         let hostingController = NSHostingController(rootView: rootView)
-        hostingController.preferredContentSize = tab.preferredContentSize
+        // `updateWindowForSelectedTab` owns the window size; tall tabs scroll inside it.
+        hostingController.sizingOptions = []
 
         let item = NSTabViewItem(viewController: hostingController)
         item.label = tab.title
@@ -168,24 +184,30 @@ private final class SettingsTabViewController: NSTabViewController {
         return item
     }
 
+    func rememberResizedContentSize() {
+        guard selectedTabViewItemIndex == SettingsTab.calendarSets.rawValue,
+              let window = view.window else {
+            return
+        }
+        calendarSetsContentSize = window.contentRect(forFrameRect: window.frame).size
+    }
+
     private func updateWindowForSelectedTab(animated: Bool) {
         guard let tab = SettingsTab(rawValue: selectedTabViewItemIndex),
               let window = view.window else {
             return
         }
 
-        window.title = tab.title
-        let targetContentSize = resolvedContentSize(for: tab)
-        let currentFrame = window.frame
-        let newFrameSize = window.frameRect(forContentRect: NSRect(origin: .zero, size: targetContentSize)).size
-        let newOriginY = currentFrame.maxY - newFrameSize.height
-        let targetFrame = NSRect(
-            x: currentFrame.origin.x,
-            y: newOriginY,
-            width: newFrameSize.width,
-            height: newFrameSize.height
-        )
+        window.title = SettingsWindowController.windowTitle(for: tab)
+        if tab == .calendarSets {
+            window.styleMask.insert(.resizable)
+            window.contentMinSize = tab.preferredContentSize
+        } else {
+            window.styleMask.remove(.resizable)
+            window.contentMinSize = .zero
+        }
 
+        let targetFrame = resolvedFrame(for: tab, in: window)
         if animated && window.isVisible {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.18
@@ -197,18 +219,41 @@ private final class SettingsTabViewController: NSTabViewController {
         }
     }
 
-    private func resolvedContentSize(for tab: SettingsTab) -> NSSize {
-        if tab == .calendarSets {
-            return tab.preferredContentSize
+    /// Keeps the window's top edge in place, then moves it inside the screen's visible frame.
+    private func resolvedFrame(for tab: SettingsTab, in window: NSWindow) -> NSRect {
+        let visibleFrame = (window.screen ?? NSScreen.main)?.visibleFrame
+        var contentSize = naturalContentSize(for: tab)
+        if let visibleFrame {
+            contentSize.height = min(contentSize.height, visibleFrame.height - Self.screenVerticalMargin)
         }
-        guard tabViewItems.indices.contains(tab.rawValue),
-              let contentView = tabViewItems[tab.rawValue].viewController?.view else {
-            return tab.preferredContentSize
+
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: contentSize))
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        if let visibleFrame {
+            frame.origin.x = max(visibleFrame.minX, min(frame.minX, visibleFrame.maxX - frame.width))
+            frame.origin.y = max(visibleFrame.minY, min(frame.minY, visibleFrame.maxY - frame.height))
         }
-        contentView.layoutSubtreeIfNeeded()
-        let fitting = contentView.fittingSize
+        return frame
+    }
+
+    private func naturalContentSize(for tab: SettingsTab) -> NSSize {
         let width = tab.preferredContentSize.width
-        let height = fitting.height > 80 ? fitting.height : tab.preferredContentSize.height
-        return NSSize(width: width, height: height)
+        switch tab {
+        case .calendarSets:
+            return calendarSetsContentSize
+        case .general:
+            let view = GeneralSettingsView(store: store, updateController: updateController)
+            return NSSize(width: width, height: Self.naturalHeight(of: view) ?? tab.preferredContentSize.height)
+        case .menuBar:
+            let view = MenuBarSettingsView(store: store)
+            return NSSize(width: width, height: Self.naturalHeight(of: view) ?? tab.preferredContentSize.height)
+        }
+    }
+
+    /// Height at which a settings form shows all its rows without scrolling.
+    private static func naturalHeight<V: View>(of view: V) -> CGFloat? {
+        let probe = NSHostingView(rootView: view.fixedSize(horizontal: false, vertical: true))
+        let height = ceil(probe.fittingSize.height)
+        return height > 80 ? height : nil
     }
 }

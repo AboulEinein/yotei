@@ -23,8 +23,10 @@ struct PopoverRootView: View {
     let isMockMode: Bool
     let onOpenSettings: (SettingsTab) -> Void
 
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     private var popoverBackdropOpacity: Double {
-        1.0 - store.setStore.preferences.clampedPopoverTransparency
+        reduceTransparency ? 1.0 : 1.0 - store.setStore.preferences.clampedPopoverTransparency
     }
 
     var body: some View {
@@ -66,22 +68,9 @@ struct PopoverRootView: View {
         VStack(spacing: 0) {
             PopoverHeaderView(store: store)
 
-            if let pinnedTicker = store.pinnedNextUpEvent {
-                PinnedNextUpBanner(
-                    ticker: pinnedTicker,
-                    accountSymbolName: store.eventSymbolName(for: pinnedTicker.event),
-                    colorStyle: store.setStore.preferences.calendarColorStyle,
-                    onSelect: {
-                        store.selectedEvent = pinnedTicker.event
-                    },
-                    onJoin: { link in
-                        YoteiActions.openMeetingLink(link)
-                    }
-                )
-            }
-
             MonthGridView(
                 grid: store.monthGrid,
+                calendar: store.calendar,
                 colorStyle: store.setStore.preferences.calendarColorStyle,
                 onSelectDate: { date in
                     store.selectDate(date)
@@ -157,14 +146,14 @@ private struct PopoverUpdateBannerView: View {
                     .padding(.horizontal, 11)
                     .frame(height: 22)
                     .background(
-                        Capsule().fill(Color.accentColor.opacity(isHoveringInstall ? 0.86 : 1.0))
+                        Capsule().fill(isHoveringInstall ? YoteiPalette.accentFill.mix(with: .black, by: 0.14) : YoteiPalette.accentFill)
                     )
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .onHover { isHoveringInstall = $0 }
 
-            YoteiIconButton(systemName: "xmark", pointSize: 9, side: 20, action: onDismiss)
+            YoteiIconButton(systemName: "xmark", label: "Dismiss Update", pointSize: 9, side: 20, action: onDismiss)
                 .help("Dismiss until next check")
         }
         .padding(.leading, 10)

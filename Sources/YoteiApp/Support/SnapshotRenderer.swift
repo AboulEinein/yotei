@@ -34,8 +34,6 @@ enum SnapshotRenderer {
         await store.refresh()
 
         let workPersonalSet = store.setStore.sets.first(where: { $0.name == "Work + Personal" })
-        let workSet = store.setStore.sets.first(where: { $0.name == "Work" })
-        let personalSet = store.setStore.sets.first(where: { $0.name == "Personal" })
 
         // Showcase per-calendar custom icon overrides alongside inherited account icons
         store.setCalendarIcon("heart.fill", forCalendarID: MockCalendarIDs.family)
@@ -47,11 +45,8 @@ enum SnapshotRenderer {
         if let workPersonalSet {
             store.setStore.selectSet(id: workPersonalSet.id)
         }
-        if let workSet {
-            store.setStore.updatePreferences {
-                $0.menuBarSource = .set(workSet.id)
-                $0.calendarNameDisplay = .onHover
-            }
+        store.setStore.updatePreferences {
+            $0.calendarNameDisplay = .onHover
         }
         store.selectedEvent = nil
         await renderSnapshot(
@@ -71,7 +66,7 @@ enum SnapshotRenderer {
         )
         store.setStore.updatePreferences { $0.calendarNameDisplay = .onHover }
 
-        // 2. popover-light.png (320x740, .aqua, active: Work + Personal, menu bar pinned to Work)
+        // 2. popover-light.png (320x740, .aqua, active: Work + Personal)
         await renderSnapshot(
             view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
             size: popoverSize,
@@ -79,22 +74,7 @@ enum SnapshotRenderer {
             to: outputDir.appendingPathComponent("popover-light.png")
         )
 
-        // 3. popover-decoupled-nextup-dark.png (320x740, .darkAqua, active: Personal, menu bar pinned to Work)
-        if let personalSet {
-            store.setStore.selectSet(id: personalSet.id)
-        }
-        if let workSet {
-            store.setStore.updatePreferences { $0.menuBarSource = .set(workSet.id) }
-        }
-        store.selectedEvent = nil
-        await renderSnapshot(
-            view: PopoverRootView(store: store, isMockMode: true, onOpenSettings: { _ in }),
-            size: popoverSize,
-            appearanceName: .darkAqua,
-            to: outputDir.appendingPathComponent("popover-decoupled-nextup-dark.png")
-        )
-
-        // 4. event-detail-dark.png (320x740, .darkAqua, inspecting imminent Zoom Design Review event)
+        // 3. event-detail-dark.png (320x740, .darkAqua, inspecting imminent Zoom Design Review event)
         if let workPersonalSet {
             store.setStore.selectSet(id: workPersonalSet.id)
         }
@@ -222,6 +202,7 @@ enum SnapshotRenderer {
     ) async {
         let probe = NSHostingView(
             rootView: view
+                .fixedSize(horizontal: false, vertical: true)
                 .environment(\.colorScheme, appearanceName == .darkAqua ? .dark : .light)
         )
         probe.appearance = NSAppearance(named: appearanceName)

@@ -7,7 +7,12 @@ struct ScheduleListView: View {
     let onSelectEvent: (CalendarEvent) -> Void
     let onJoinMeeting: (MeetingLink) -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @State private var viewportHeight: CGFloat = 0
+
+    /// Height of the pinned day header plus breathing room, kept clear above the scrolled-to event.
+    private static let pinnedHeaderClearance: CGFloat = 34
+    private static let typicalRowHeight: CGFloat = 46
 
     private var needsCalendarPermission: Bool {
         !isMockMode && store.authorizationStatus != .authorized
@@ -57,6 +62,7 @@ struct ScheduleListView: View {
                     .padding(.bottom, 4)
                 }
                 .coordinateSpace(name: "yoteiScheduleScroll")
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { viewportHeight = $0 }
                 .onPreferenceChange(ScheduleSectionTopOffsetsKey.self) { offsets in
                     guard !offsets.isEmpty else { return }
                     let sorted = offsets.sorted { $0.key < $1.key }
@@ -64,11 +70,44 @@ struct ScheduleListView: View {
                     store.updateScrollHighlightedDate(topDate)
                 }
                 .onChange(of: store.scrollToTopToken) { _, _ in
-                    guard let firstID = store.scheduleSections.first?.id else { return }
-                    withAnimation(.easeOut(duration: 0.15)) {
-                        proxy.scrollTo(firstID, anchor: .top)
+                    scrollToAnchor(with: proxy)
+                }
+                .onAppear {
+                    if currentEventID != nil {
+                        scrollToAnchor(with: proxy, animated: false)
                     }
                 }
+            }
+        }
+    }
+
+    /// First live or upcoming timed event of today when at least two past events sit above it.
+    private var currentEventID: DayScheduleItem.ID? {
+        guard store.calendar.isDate(store.selectedDate, inSameDayAs: store.now),
+              let today = store.scheduleSections.first(where: \.isToday),
+              let index = today.timedItems.firstIndex(where: { $0.timeState != .past }),
+              index >= 2 else {
+            return nil
+        }
+        return today.timedItems[index].id
+    }
+
+    /// Scrolls to the current event on a busy today, else to the top of the first day.
+    private func scrollToAnchor(with proxy: ScrollViewProxy, animated: Bool = true) {
+        guard let firstID = store.scheduleSections.first?.id else { return }
+        guard let currentEventID else {
+            withAnimation(.easeOut(duration: 0.15)) {
+                proxy.scrollTo(firstID, anchor: .top)
+            }
+            return
+        }
+        // The lazy stack only knows row IDs of days it has built, so bring today in first.
+        proxy.scrollTo(firstID, anchor: .top)
+        Task { @MainActor in
+            let travel = max(1, viewportHeight - Self.typicalRowHeight)
+            let anchor = UnitPoint(x: 0.5, y: min(0.5, Self.pinnedHeaderClearance / travel))
+            withAnimation(animated ? .easeOut(duration: 0.2) : nil) {
+                proxy.scrollTo(currentEventID, anchor: anchor)
             }
         }
     }
@@ -80,17 +119,17 @@ struct ScheduleListView: View {
             calendar: store.calendar
         )
 
-        let headerBackingOpacity = 1.0 - store.setStore.preferences.clampedPopoverTransparency
+        let headerBackingOpacity = reduceTransparency ? 1.0 : 1.0 - store.setStore.preferences.clampedPopoverTransparency
 
         return HStack(spacing: 6) {
             YoteiCapsLabel(
                 text: header.lead,
-                color: header.isToday ? YoteiPalette.today : .secondary
+                color: header.isToday ? YoteiPalette.today : YoteiPalette.textSecondary
             )
 
             Text(header.dateText)
                 .font(.system(size: 10.5, weight: .regular))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YoteiPalette.textSecondary)
 
             YoteiHairline(opacity: 0.08)
         }
@@ -157,6 +196,7 @@ struct ScheduleListView: View {
                         ForEach(section.timedItems) { item in
                             EventRowView(
                                 item: item,
+                                day: section.date,
                                 now: store.now,
                                 calendar: store.calendar,
                                 accountSymbolName: store.eventSymbolName(for: item.event),
@@ -176,7 +216,7 @@ struct ScheduleListView: View {
         VStack(spacing: 8) {
             Text(emptyDayMessage)
                 .font(.system(size: 12, weight: .regular))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YoteiPalette.textSecondary)
                 .multilineTextAlignment(.center)
 
             if !store.activeSet.isAllCalendars {
@@ -249,14 +289,31 @@ private struct AllDayEventPillView: View {
         return String(event.title.dropFirst()).trimmingCharacters(in: .whitespaces)
     }
 
+    private var isPast: Bool { item.timeState == .past }
+
     private var pillForeground: Color {
-        event.calendarColor.allDayPillForeground(for: colorStyle, colorScheme: colorScheme)
+        if isPast {
+            return YoteiPalette.textSecondary
+        }
+        return event.calendarColor.allDayPillForeground(for: colorStyle, colorScheme: colorScheme)
     }
 
     private var glyphStyle: AnyShapeStyle {
         colorStyle == .subtle
-            ? AnyShapeStyle(.secondary)
+            ? AnyShapeStyle(YoteiPalette.textSecondary)
             : AnyShapeStyle(pillForeground.opacity(0.9))
+    }
+
+    private var pillBackground: Color {
+        if isPast {
+            return event.calendarColor.swiftUIColor(for: colorStyle, colorScheme: colorScheme)
+                .opacity(isHovering ? 0.26 : 0.18)
+        }
+        return event.calendarColor.allDayPillBackground(
+            for: colorStyle,
+            colorScheme: colorScheme,
+            isHovering: isHovering
+        )
     }
 
     var body: some View {
@@ -286,19 +343,13 @@ private struct AllDayEventPillView: View {
             .frame(height: 21)
             .background(
                 RoundedRectangle(cornerRadius: 6.5, style: .continuous)
-                    .fill(
-                        event.calendarColor.allDayPillBackground(
-                            for: colorStyle,
-                            colorScheme: colorScheme,
-                            isHovering: isHovering
-                        )
-                    )
+                    .fill(pillBackground)
             )
         }
         .buttonStyle(.plain)
-        .opacity(item.timeState == .past ? 0.55 : 1.0)
         .onHover { isHovering = $0 }
         .help(tooltipText)
+        .accessibilityLabel(tooltipText)
     }
 }
 
@@ -371,7 +422,7 @@ struct CalendarAccessView: View {
         VStack(spacing: 12) {
             Image(systemName: "calendar.badge.exclamationmark")
                 .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YoteiPalette.textSecondary)
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(YoteiPalette.controlFill))
 
@@ -381,7 +432,7 @@ struct CalendarAccessView: View {
 
             Text(descriptionText)
                 .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YoteiPalette.textSecondary)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: 250)
 
@@ -394,7 +445,7 @@ struct CalendarAccessView: View {
                         .frame(height: 30)
                         .background(
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color.accentColor)
+                                .fill(YoteiPalette.accentFill)
                         )
                 }
                 .buttonStyle(.plain)

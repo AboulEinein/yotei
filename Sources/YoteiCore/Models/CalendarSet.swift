@@ -1,5 +1,20 @@
 import Foundation
 
+/// Human-readable identity of a calendar, used to find it again when EventKit assigns it a new identifier.
+public struct CalendarFallbackDescriptor: Sendable, Hashable, Codable {
+    public let title: String
+    public let accountTitle: String
+
+    public init(title: String, accountTitle: String) {
+        self.title = title
+        self.accountTitle = accountTitle
+    }
+
+    public init(calendar: YoteiCalendar) {
+        self.init(title: calendar.title, accountTitle: calendar.accountTitle)
+    }
+}
+
 /// A named subset of calendars that can be switched with one click or `⌘1–⌘9`.
 public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
     /// Deterministic UUID for the built-in dynamic "All Calendars" set.
@@ -11,6 +26,8 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
     /// Calendar IDs hidden from the menu bar upcoming-event ticker when this set is active
     /// (while remaining visible inside the popover).
     public var menuBarExcludedCalendarIDs: Set<String>
+    /// Last known title and account of the calendars this set references, keyed by calendar ID.
+    public var calendarFallbacks: [String: CalendarFallbackDescriptor]
     public let isAllCalendars: Bool
 
     public init(
@@ -18,12 +35,14 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
         name: String,
         calendarIDs: Set<String> = [],
         menuBarExcludedCalendarIDs: Set<String> = [],
+        calendarFallbacks: [String: CalendarFallbackDescriptor] = [:],
         isAllCalendars: Bool = false
     ) {
         self.id = id
         self.name = name
         self.calendarIDs = calendarIDs
         self.menuBarExcludedCalendarIDs = menuBarExcludedCalendarIDs
+        self.calendarFallbacks = calendarFallbacks
         self.isAllCalendars = isAllCalendars
     }
 
@@ -33,6 +52,10 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
         self.name = try container.decode(String.self, forKey: .name)
         self.calendarIDs = try container.decode(Set<String>.self, forKey: .calendarIDs)
         self.menuBarExcludedCalendarIDs = (try? container.decodeIfPresent(Set<String>.self, forKey: .menuBarExcludedCalendarIDs)) ?? []
+        self.calendarFallbacks = (try? container.decodeIfPresent(
+            [String: CalendarFallbackDescriptor].self,
+            forKey: .calendarFallbacks
+        )) ?? [:]
         self.isAllCalendars = try container.decode(Bool.self, forKey: .isAllCalendars)
     }
 
@@ -64,12 +87,6 @@ public struct CalendarSet: Identifiable, Sendable, Hashable, Codable {
         let available = Set(allCalendars.map(\.id))
         return calendarIDs.intersection(available)
     }
-}
-
-/// Controls which Calendar Set drives the menu bar next-event ticker.
-public enum MenuBarCalendarSource: Codable, Hashable, Sendable {
-    case followActiveSet
-    case set(UUID)
 }
 
 /// Controls whether the menu bar shows the next event alongside the date badge.
@@ -155,7 +172,6 @@ public enum CalendarNameDisplayMode: String, Codable, Hashable, Sendable, CaseIt
 public struct YoteiPreferences: Codable, Hashable, Sendable {
     public var menuBarDisplayMode: MenuBarDisplayMode
     public var menuBarTickerStyle: MenuBarTickerStyle
-    public var menuBarSource: MenuBarCalendarSource
     public var hideEventWhenScreenSharing: Bool
     public var privacyCountdownOnly: Bool
     public var skipAllDayInMenuBar: Bool
@@ -179,7 +195,6 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
     public init(
         menuBarDisplayMode: MenuBarDisplayMode = .dateAndNextEvent,
         menuBarTickerStyle: MenuBarTickerStyle = .stacked,
-        menuBarSource: MenuBarCalendarSource = .followActiveSet,
         hideEventWhenScreenSharing: Bool = true,
         privacyCountdownOnly: Bool = false,
         skipAllDayInMenuBar: Bool = true,
@@ -197,7 +212,6 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
     ) {
         self.menuBarDisplayMode = menuBarDisplayMode
         self.menuBarTickerStyle = menuBarTickerStyle
-        self.menuBarSource = menuBarSource
         self.hideEventWhenScreenSharing = hideEventWhenScreenSharing
         self.privacyCountdownOnly = privacyCountdownOnly
         self.skipAllDayInMenuBar = skipAllDayInMenuBar
@@ -222,8 +236,6 @@ public struct YoteiPreferences: Codable, Hashable, Sendable {
             ?? defaults.menuBarDisplayMode
         self.menuBarTickerStyle = (try? container.decodeIfPresent(MenuBarTickerStyle.self, forKey: .menuBarTickerStyle))
             ?? defaults.menuBarTickerStyle
-        // Always follow the active Calendar Set; per-calendar menu bar exclusions replace pinned sets.
-        self.menuBarSource = .followActiveSet
         self.hideEventWhenScreenSharing = (try? container.decodeIfPresent(Bool.self, forKey: .hideEventWhenScreenSharing))
             ?? defaults.hideEventWhenScreenSharing
         self.privacyCountdownOnly = (try? container.decodeIfPresent(Bool.self, forKey: .privacyCountdownOnly))

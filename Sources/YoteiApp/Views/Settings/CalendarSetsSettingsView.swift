@@ -19,6 +19,7 @@ struct CalendarSetsSettingsView: View {
     @State private var draftName: String = ""
     @State private var setPendingDeletion: CalendarSet?
     @State private var isHoveringTitle = false
+    @State private var searchText = ""
     @FocusState private var isNameFieldFocused: Bool
 
     private var selectedSet: CalendarSet? {
@@ -33,6 +34,28 @@ struct CalendarSetsSettingsView: View {
         let accountTitle: String
         let calendars: [YoteiCalendar]
         var id: String { accountID }
+    }
+
+    private var searchQuery: String {
+        searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Account groups narrowed to the search. A match on the account name keeps all its calendars.
+    private var visibleGroups: [CalendarAccountGroup] {
+        let query = searchQuery
+        guard !query.isEmpty else { return groupedCalendars }
+        return groupedCalendars.compactMap { group in
+            if group.accountTitle.localizedStandardContains(query) {
+                return group
+            }
+            let matches = group.calendars.filter { $0.title.localizedStandardContains(query) }
+            guard !matches.isEmpty else { return nil }
+            return CalendarAccountGroup(
+                accountID: group.accountID,
+                accountTitle: group.accountTitle,
+                calendars: matches
+            )
+        }
     }
 
     private var groupedCalendars: [CalendarAccountGroup] {
@@ -74,7 +97,7 @@ struct CalendarSetsSettingsView: View {
 
                 Text("switches sets. Drag to reorder. Menu Bar visibility is saved per set.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
 
                 Spacer()
             }
@@ -82,7 +105,7 @@ struct CalendarSetsSettingsView: View {
             .frame(height: 28)
             .background(Color(nsColor: .windowBackgroundColor))
         }
-        .frame(width: 680, height: 480)
+        .frame(minWidth: 680, maxWidth: .infinity, minHeight: 480, maxHeight: .infinity)
         .onAppear {
             if selectedSetID == nil {
                 selectedSetID = store.setStore.activeSetID
@@ -163,6 +186,7 @@ struct CalendarSetsSettingsView: View {
                 }
                 .buttonStyle(.plain)
                 .help("New Calendar Set")
+                .accessibilityLabel("New Calendar Set")
 
                 Button {
                     if let set = selectedSet, !set.isAllCalendars {
@@ -177,6 +201,7 @@ struct CalendarSetsSettingsView: View {
                 .buttonStyle(.plain)
                 .disabled(selectedSet == nil || selectedSet?.isAllCalendars == true)
                 .help("Delete Selected Set")
+                .accessibilityLabel("Delete Selected Set")
 
                 Spacer()
 
@@ -203,6 +228,7 @@ struct CalendarSetsSettingsView: View {
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
                 .help("Calendar Set Actions")
+                .accessibilityLabel("Calendar Set Actions")
             }
             .padding(.horizontal, 4)
             .frame(height: 24)
@@ -223,11 +249,15 @@ struct CalendarSetsSettingsView: View {
 
             Spacer(minLength: 4)
 
+            if set.id == store.setStore.activeSetID {
+                ActiveSetBadge()
+            }
+
             if index < 9 {
                 Text("⌘\(index + 1)")
                     .font(.system(size: 10.5, weight: .medium))
                     .monospacedDigit()
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
         }
         .frame(height: 28)
@@ -254,7 +284,7 @@ struct CalendarSetsSettingsView: View {
             VStack {
                 Text("Select a Calendar Set")
                     .font(.body)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -262,18 +292,18 @@ struct CalendarSetsSettingsView: View {
 
     private var columnHeaderBar: some View {
         HStack(spacing: CalendarTableLayout.columnSpacing) {
-            YoteiCapsLabel(text: "CALENDAR", color: Color(nsColor: .tertiaryLabelColor))
+            YoteiCapsLabel(text: "CALENDAR")
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-            YoteiCapsLabel(text: "POPOVER", color: Color(nsColor: .tertiaryLabelColor))
+            YoteiCapsLabel(text: "POPOVER")
                 .frame(width: CalendarTableLayout.popoverColumnWidth, alignment: .center)
                 .help("Include this calendar’s events in the popover for this set")
 
-            YoteiCapsLabel(text: "MENU BAR", color: Color(nsColor: .tertiaryLabelColor))
+            YoteiCapsLabel(text: "MENU BAR")
                 .frame(width: CalendarTableLayout.menuBarColumnWidth, alignment: .center)
                 .help("Show upcoming events from this calendar in the menu bar for this set")
 
-            YoteiCapsLabel(text: "ICON", color: Color(nsColor: .tertiaryLabelColor))
+            YoteiCapsLabel(text: "ICON")
                 .frame(width: CalendarTableLayout.iconColumnWidth, alignment: .center)
                 .help("Optional icon shown beside events from this calendar")
         }
@@ -288,65 +318,73 @@ struct CalendarSetsSettingsView: View {
         let hiddenInMenuBarCount = includedIDs.intersection(set.menuBarExcludedCalendarIDs).count
 
         return VStack(alignment: .leading, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                if set.isAllCalendars {
-                    Text(set.name)
-                        .font(.system(size: 17, weight: .semibold))
-                        .tracking(-0.2)
-                        .foregroundStyle(.primary)
-                } else {
-                    TextField("Set Name", text: $draftName)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 17, weight: .semibold))
-                        .focused($isNameFieldFocused)
-                        .padding(.horizontal, 6)
-                        .padding(.vertical, 3)
-                        .background(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .fill(isNameFieldFocused ? Color(nsColor: .textBackgroundColor) : (isHoveringTitle ? Color.primary.opacity(0.05) : .clear))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .strokeBorder(
-                                    isNameFieldFocused
-                                        ? Color.accentColor.opacity(0.75)
-                                        : (isHoveringTitle ? Color(nsColor: .separatorColor) : .clear),
-                                    lineWidth: 1
-                                )
-                        )
-                        .padding(.leading, -6)
-                        .onHover { isHoveringTitle = $0 }
-                        .onSubmit {
-                            commitDraftName(for: set.id)
-                            isNameFieldFocused = false
-                            NSApp.keyWindow?.makeFirstResponder(nil)
-                        }
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    if set.isAllCalendars {
+                        Text(set.name)
+                            .font(.system(size: 17, weight: .semibold))
+                            .tracking(-0.2)
+                            .foregroundStyle(.primary)
+                    } else {
+                        TextField("Set Name", text: $draftName)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 17, weight: .semibold))
+                            .focused($isNameFieldFocused)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(isNameFieldFocused ? Color(nsColor: .textBackgroundColor) : (isHoveringTitle ? Color.primary.opacity(0.05) : .clear))
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .strokeBorder(
+                                        isNameFieldFocused
+                                            ? Color.accentColor.opacity(0.75)
+                                            : (isHoveringTitle ? Color(nsColor: .separatorColor) : .clear),
+                                        lineWidth: 1
+                                    )
+                            )
+                            .padding(.leading, -6)
+                            .onHover { isHoveringTitle = $0 }
+                            .onSubmit {
+                                commitDraftName(for: set.id)
+                                isNameFieldFocused = false
+                                NSApp.keyWindow?.makeFirstResponder(nil)
+                          }
                 }
 
                 HStack(spacing: 5) {
                     Text("\(includedCount) of \(totalCount) calendars")
                         .font(.footnote)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
 
                     if hiddenInMenuBarCount > 0 {
                         Text("·")
                             .font(.footnote)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
 
                         Text("\(hiddenInMenuBarCount) hidden in menu bar")
                             .font(.footnote)
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
                     }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            if !store.calendars.isEmpty {
+                CalendarSearchField(text: $searchText)
+                    .frame(width: 168)
+            }
+          }
 
             if set.isAllCalendars {
                 HStack(alignment: .center, spacing: 10) {
                     Text("Shows every calendar in the popover. Uncheck Menu Bar below to hide noisy calendars from upcoming alerts.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
 
                     Spacer(minLength: 4)
@@ -379,46 +417,32 @@ struct CalendarSetsSettingsView: View {
                 VStack(spacing: 6) {
                     Text("No calendars available")
                         .font(.callout)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                     Text("Grant calendar access or check your macOS Calendar accounts.")
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if visibleGroups.isEmpty {
+                VStack(spacing: 8) {
+                    Text("No calendars match “\(searchQuery)”")
+                        .font(.callout)
+                        .foregroundStyle(YoteiPalette.textSecondary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                    Button("Clear Search") {
+                        searchText = ""
+                    }
+                    .controlSize(.small)
+                }
+                .padding(.horizontal, 24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 16) {
-                        ForEach(groupedCalendars) { group in
+                        ForEach(visibleGroups) { group in
                             VStack(alignment: .leading, spacing: 6) {
-                                HStack(spacing: 6) {
-                                    AccountIconPickerButton(
-                                        accountID: group.accountID,
-                                        accountTitle: group.accountTitle,
-                                        store: store
-                                    )
-
-                                    Text(group.accountTitle)
-                                        .font(.system(size: 12, weight: .semibold))
-                                        .foregroundStyle(.secondary)
-
-                                    Spacer()
-
-                                    if !set.isAllCalendars {
-                                        HStack(spacing: 4) {
-                                            AccountQuickActionButton(title: "All") {
-                                                setAccountSelection(group.calendars, include: true, in: set)
-                                            }
-                                            .help("Include all \(group.accountTitle) calendars in “\(set.name)”")
-
-                                            AccountQuickActionButton(title: "None") {
-                                                setAccountSelection(group.calendars, include: false, in: set)
-                                            }
-                                            .help("Remove all \(group.accountTitle) calendars from “\(set.name)”")
-                                        }
-                                    }
-                                }
-                                .padding(.leading, CalendarTableLayout.cardInnerHorizontalPadding - 5)
-                                .padding(.trailing, CalendarTableLayout.cardInnerHorizontalPadding - 7)
+                                accountHeader(for: group, in: set)
 
                                 VStack(spacing: 0) {
                                     ForEach(Array(group.calendars.enumerated()), id: \.element.id) { index, calendar in
@@ -459,6 +483,58 @@ struct CalendarSetsSettingsView: View {
         }
     }
 
+    /// Account name with an "All · None" pair under each of the Popover and Menu Bar columns.
+    private func accountHeader(for group: CalendarAccountGroup, in set: CalendarSet) -> some View {
+        let scope = searchQuery.isEmpty ? "all" : "matching"
+        let includedCalendars = group.calendars.filter { set.includes(calendarID: $0.id) }
+
+        return HStack(spacing: CalendarTableLayout.columnSpacing) {
+            HStack(spacing: 6) {
+                AccountIconPickerButton(
+                    accountID: group.accountID,
+                    accountTitle: group.accountTitle,
+                    store: store
+                )
+                .padding(.leading, -5)
+
+                Text(group.accountTitle)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(YoteiPalette.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(group.accountTitle)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            Group {
+                if set.isAllCalendars {
+                    Color.clear.frame(height: 1)
+                } else {
+                    AllNoneButtons(
+                        allLabel: "Show \(scope) \(group.accountTitle) calendars in Popover",
+                        noneLabel: "Hide \(scope) \(group.accountTitle) calendars from Popover",
+                        onAll: { setAccountSelection(group.calendars, include: true, in: set) },
+                        onNone: { setAccountSelection(group.calendars, include: false, in: set) }
+                    )
+                }
+            }
+            .frame(width: CalendarTableLayout.popoverColumnWidth)
+
+            AllNoneButtons(
+                allLabel: "Show \(scope) \(group.accountTitle) calendars in Menu Bar",
+                noneLabel: "Hide \(scope) \(group.accountTitle) calendars from Menu Bar",
+                onAll: { setAccountMenuBarVisibility(includedCalendars, visible: true, in: set) },
+                onNone: { setAccountMenuBarVisibility(includedCalendars, visible: false, in: set) }
+            )
+            .disabled(includedCalendars.isEmpty)
+            .opacity(includedCalendars.isEmpty ? 0.35 : 1)
+            .frame(width: CalendarTableLayout.menuBarColumnWidth)
+
+            Color.clear.frame(width: CalendarTableLayout.iconColumnWidth, height: 1)
+        }
+        .padding(.horizontal, CalendarTableLayout.cardInnerHorizontalPadding)
+    }
+
     private func calendarCheckboxRow(calendar: YoteiCalendar, in set: CalendarSet) -> some View {
         CalendarCheckboxRowView(
             calendar: calendar,
@@ -478,6 +554,17 @@ struct CalendarSetsSettingsView: View {
             } else {
                 updated.calendarIDs.remove(calendar.id)
             }
+        }
+        store.setStore.updateSet(updated)
+    }
+
+    private func setAccountMenuBarVisibility(_ calendars: [YoteiCalendar], visible: Bool, in set: CalendarSet) {
+        var updated = set
+        let ids = calendars.map(\.id)
+        if visible {
+            updated.menuBarExcludedCalendarIDs.subtract(ids)
+        } else {
+            updated.menuBarExcludedCalendarIDs.formUnion(ids)
         }
         store.setStore.updateSet(updated)
     }
@@ -561,8 +648,96 @@ struct CalendarSetsSettingsView: View {
     }
 }
 
+/// Dot marking the Calendar Set the popover currently shows, in white on an accent-colored selection.
+private struct ActiveSetBadge: View {
+    @Environment(\.backgroundProminence) private var backgroundProminence
+
+    var body: some View {
+        Circle()
+            .fill(backgroundProminence == .increased ? Color.white : Color.accentColor)
+            .frame(width: 6, height: 6)
+            .help("Active Calendar Set")
+            .accessibilityElement()
+            .accessibilityLabel("Active")
+    }
+}
+
+private struct CalendarSearchField: View {
+    @Binding var text: String
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(YoteiPalette.textSecondary)
+                .accessibilityHidden(true)
+
+            TextField(
+                "Search calendars",
+                text: $text,
+                prompt: Text("Search calendars").foregroundStyle(YoteiPalette.textSecondary)
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 12))
+            .focused($isFocused)
+            .onExitCommand { text = "" }
+
+            if !text.isEmpty {
+                Button {
+                    text = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.system(size: 11))
+                        .foregroundStyle(YoteiPalette.textSecondary)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Clear search")
+                .accessibilityLabel("Clear search")
+            }
+        }
+        .padding(.horizontal, 7)
+        .frame(height: 24)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(YoteiPalette.controlFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(
+                    isFocused ? Color.accentColor.opacity(0.75) : Color.primary.opacity(0.10),
+                    lineWidth: isFocused ? 1 : 0.5
+                )
+        )
+    }
+}
+
+/// "All · None" pair for one column of an account's calendars.
+private struct AllNoneButtons: View {
+    let allLabel: String
+    let noneLabel: String
+    let onAll: () -> Void
+    let onNone: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            AccountQuickActionButton(title: "All", label: allLabel, action: onAll)
+            Text("·")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(YoteiPalette.textSecondary)
+                .accessibilityHidden(true)
+            AccountQuickActionButton(title: "None", label: noneLabel, action: onNone)
+        }
+        .fixedSize()
+    }
+}
+
 private struct AccountQuickActionButton: View {
     let title: String
+    /// Full description of the action, shown on hover and read by VoiceOver.
+    let label: String
     let action: () -> Void
 
     @State private var isHovering = false
@@ -571,8 +746,8 @@ private struct AccountQuickActionButton: View {
         Button(action: action) {
             Text(title)
                 .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(isHovering ? .primary : .secondary)
-                .padding(.horizontal, 7)
+                .foregroundStyle(isHovering ? Color.primary : YoteiPalette.textSecondary)
+                .padding(.horizontal, 4)
                 .frame(height: 18)
                 .background(
                     Capsule().fill(isHovering ? YoteiPalette.controlFill : Color.clear)
@@ -581,6 +756,8 @@ private struct AccountQuickActionButton: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
+        .help(label)
+        .accessibilityLabel(label)
     }
 }
 
@@ -614,7 +791,7 @@ private struct KeycapLabel: View {
         Text(text)
             .font(.system(size: 10.5, weight: .medium))
             .monospacedDigit()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(YoteiPalette.textSecondary)
             .padding(.horizontal, 5)
             .frame(height: 17)
             .background(
@@ -665,7 +842,7 @@ private struct AccountIconPickerButton: View {
 
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 7.5, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
             }
             .padding(.horizontal, 5)
             .frame(height: 20)
@@ -678,6 +855,7 @@ private struct AccountIconPickerButton: View {
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
         .help("Choose icon for \(accountTitle)")
+        .accessibilityLabel("Choose icon for \(accountTitle)")
         .popover(isPresented: $isShowingPicker, arrowEdge: .bottom) {
             IconPickerPopoverView(
                 title: "\(accountTitle) Icon",
@@ -757,25 +935,22 @@ private struct CalendarCheckboxRowView: View {
 
                 Text(calendar.title)
                     .font(.body)
-                    .foregroundStyle(isIncludedInSet ? .primary : .secondary)
+                    .foregroundStyle(isIncludedInSet ? Color.primary : YoteiPalette.textSecondary)
                     .lineLimit(1)
-                    .truncationMode(.tail)
+                    .truncationMode(.middle)
+                    .help(calendar.title)
 
                 if calendar.isSubscribed {
-                    Text("Subscribed")
+                    Image(systemName: "dot.radiowaves.up.forward")
                         .font(.system(size: 10, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(
-                            Capsule(style: .continuous)
-                                .fill(Color.primary.opacity(0.06))
-                        )
+                        .foregroundStyle(YoteiPalette.textSecondary)
+                        .help("Subscribed calendar")
+                        .accessibilityLabel("Subscribed calendar")
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            Toggle("", isOn: isIncludedBinding)
+            Toggle("\(calendar.title) in Popover", isOn: isIncludedBinding)
                 .labelsHidden()
                 .toggleStyle(.checkbox)
                 .disabled(set.isAllCalendars)
@@ -790,7 +965,7 @@ private struct CalendarCheckboxRowView: View {
 
             Group {
                 if isIncludedInSet {
-                    Toggle("", isOn: isShownInMenuBarBinding)
+                    Toggle("\(calendar.title) in Menu Bar", isOn: isShownInMenuBarBinding)
                         .labelsHidden()
                         .toggleStyle(.checkbox)
                 } else {
@@ -882,7 +1057,7 @@ private struct CalendarIconPickerButton: View {
 
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 7, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                 }
                 .padding(.horizontal, 6)
                 .frame(height: 22)
@@ -908,7 +1083,7 @@ private struct CalendarIconPickerButton: View {
 
                     Image(systemName: "chevron.up.chevron.down")
                         .font(.system(size: 7, weight: .semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .opacity(isHovering || isShowingPicker ? 0.95 : (isRowHovering ? 0.7 : 0))
                 }
                 .padding(.horizontal, 6)
@@ -927,6 +1102,8 @@ private struct CalendarIconPickerButton: View {
         .buttonStyle(.plain)
         .onHover { isHovering = $0 }
         .help(helpText)
+        .accessibilityLabel("Icon for \(calendar.title)")
+        .accessibilityHint(helpText)
         .popover(isPresented: $isShowingPicker, arrowEdge: .bottom) {
             IconPickerPopoverView(
                 title: "\(calendar.title) Icon",
@@ -1004,7 +1181,7 @@ struct IconPickerPopoverView: View {
 
                             Text(choice.label)
                                 .font(.system(size: 9.5, weight: isSelected ? .semibold : .regular))
-                                .foregroundStyle(isSelected ? .primary : .secondary)
+                                .foregroundStyle(isSelected ? Color.primary : YoteiPalette.textSecondary)
                                 .lineLimit(1)
                                 .truncationMode(.tail)
                         }

@@ -67,7 +67,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        settingsWindowController?.showIfOpen()
+        if flag {
+            settingsWindowController?.showIfOpen()
+        } else {
+            // Relaunching the app is the only way into Settings when the notch hides the menu bar icon.
+            settingsWindowController?.open(tab: .general)
+        }
         return true
     }
 

@@ -105,16 +105,21 @@ final class UpdateController {
                 userDriverDelegate: proxy
             )
             self.updaterController = controller
-            self.canCheckForUpdates = controller.updater.canCheckForUpdates
-            self.automaticallyChecksStorage = controller.updater.automaticallyChecksForUpdates
-            self.automaticallyDownloadsStorage = controller.updater.automaticallyDownloadsUpdates
+            self.canCheckForUpdates = false
+            self.automaticallyChecksStorage = false
+            self.automaticallyDownloadsStorage = false
 
             proxy.owner = self
             controller.startUpdater()
 
+            // Sparkle reports `canCheckForUpdates == false` until the updater has started.
+            self.canCheckForUpdates = controller.updater.canCheckForUpdates
+            self.automaticallyChecksStorage = controller.updater.automaticallyChecksForUpdates
+            self.automaticallyDownloadsStorage = controller.updater.automaticallyDownloadsUpdates
+
             self.canCheckObservation = controller.updater.observe(
                 \.canCheckForUpdates,
-                options: [.new]
+                options: [.initial, .new]
             ) { [weak self] _, change in
                 guard let newValue = change.newValue else { return }
                 Task { @MainActor [weak self] in
@@ -124,7 +129,7 @@ final class UpdateController {
 
             self.autoCheckObservation = controller.updater.observe(
                 \.automaticallyChecksForUpdates,
-                options: [.new]
+                options: [.initial, .new]
             ) { [weak self] _, change in
                 guard let newValue = change.newValue else { return }
                 Task { @MainActor [weak self] in
@@ -134,7 +139,7 @@ final class UpdateController {
 
             self.autoDownloadObservation = controller.updater.observe(
                 \.automaticallyDownloadsUpdates,
-                options: [.new]
+                options: [.initial, .new]
             ) { [weak self] _, change in
                 guard let newValue = change.newValue else { return }
                 Task { @MainActor [weak self] in

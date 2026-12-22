@@ -393,7 +393,6 @@ struct HardeningRegressionTests {
         #expect(storeA.preferences.menuBarLookaheadHours == 4)
         // Missing keys cleanly populated with defaults.
         #expect(storeA.preferences.menuBarDisplayMode == defaults.menuBarDisplayMode)
-        #expect(storeA.preferences.menuBarSource == defaults.menuBarSource)
         #expect(storeA.preferences.hideEventWhenScreenSharing == defaults.hideEventWhenScreenSharing)
         #expect(storeA.preferences.privacyCountdownOnly == defaults.privacyCountdownOnly)
         #expect(storeA.preferences.skipAllDayInMenuBar == defaults.skipAllDayInMenuBar)
@@ -805,18 +804,18 @@ struct HardeningRegressionTests {
         let prepareCallsAfterPopover = await provider.state.recordedPrepareCalls()
         #expect(prepareCallsAfterPopover == [false, true, false, true])
 
-        // Re-add an event, then delete it and verify periodic clock tick (3 min later) drops it automatically.
+        // Re-add an event, then delete it and verify periodic clock tick (15 min later) drops it automatically.
         await provider.state.setEvents([pickupEvent])
         await store.refresh()
         #expect(store.events.count == 1)
 
         await provider.state.setEvents([])
-        store.handleClockOrDayUpdate(currentDate: start.addingTimeInterval(45 + 60), forceRefresh: false)
-        await store.waitForScheduledRefresh()
-        #expect(store.events.count == 1) // < 3 min: not due yet
-
         store.handleClockOrDayUpdate(currentDate: start.addingTimeInterval(45 + 185), forceRefresh: false)
         await store.waitForScheduledRefresh()
-        #expect(store.events.isEmpty) // >= 3 min: periodic refresh pulled and dropped it
+        #expect(store.events.count == 1) // < 15 min: not due yet
+
+        store.handleClockOrDayUpdate(currentDate: start.addingTimeInterval(45 + 905), forceRefresh: false)
+        await store.waitForScheduledRefresh()
+        #expect(store.events.isEmpty) // >= 15 min: periodic refresh pulled and dropped it
     }
 }

@@ -56,7 +56,7 @@ struct MenuBarSettingsView: View {
             } footer: {
                 Text("Shows upcoming events from your active Calendar Set. Exclude specific calendars per set in Calendar Sets.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .multilineTextAlignment(.leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -83,7 +83,7 @@ struct MenuBarSettingsView: View {
                     Text("\(store.setStore.preferences.maxMenuBarTitleLength) chars")
                         .font(.callout)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .frame(width: 56, alignment: .trailing)
                 }
                 .disabled(
@@ -117,22 +117,21 @@ struct MenuBarSettingsView: View {
 
                         Text(privacyStatusSummary)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
                     }
 
                     Text("Right-click the menu bar icon to toggle Privacy during Zoom, Meet, or Teams sharing.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .multilineTextAlignment(.leading)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
         .contentMargins(.vertical, 10, for: .scrollContent)
+        .scrollBounceBehavior(.basedOnSize)
         .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: - Live Menu Bar Preview
@@ -188,13 +187,13 @@ struct MenuBarSettingsView: View {
                     .toggleStyle(.checkbox)
                     .controlSize(.small)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
 
                 Spacer()
 
                 Text(previewCaption)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
             }
             .padding(.horizontal, 2)
         }
@@ -238,7 +237,7 @@ struct MenuBarSettingsView: View {
                         .renderingMode(.template)
 
                     Text(payload.tickerStyle == .compactInline ? payload.compactLabel : payload.formattedLabel)
-                        .font(.system(size: 13, weight: .regular))
+                        .font(.system(size: 13, weight: .medium))
                         .monospacedDigit()
                         .lineLimit(1)
                 }

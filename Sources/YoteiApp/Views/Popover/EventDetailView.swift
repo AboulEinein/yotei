@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import YoteiCore
 
@@ -14,6 +15,8 @@ struct EventDetailView: View {
     @State private var isHoveringOpenCalendar = false
     @State private var isHoveringJoin = false
     @State private var isHoveringLink = false
+    @State private var isHoveringURL = false
+    @State private var isHoveringLocation = false
 
     private var markerColor: Color {
         event.calendarColor.swiftUIColor(for: colorStyle, colorScheme: colorScheme)
@@ -32,6 +35,28 @@ struct EventDetailView: View {
         return raw
     }
 
+    /// What a click on the location opens: the link itself when it is a URL, else an Apple Maps
+    /// search. `nil` for provider names such as "Zoom", which are not places.
+    private func destination(forLocation location: String) -> URL? {
+        if let url = URL(string: location), YoteiActions.isClickable(url) {
+            return url
+        }
+        guard EventFormatting.filteredLocation(location: location, hasMeetingLink: true) != nil else {
+            return nil
+        }
+        return YoteiActions.mapsURL(forLocation: location)
+    }
+
+    /// The event's own URL, unless the meeting or location row already shows it.
+    private var detailURL: URL? {
+        guard let url = event.url,
+              url != event.meetingLink?.url,
+              url.absoluteString != detailLocation else {
+            return nil
+        }
+        return url
+    }
+
     private var acceptedCount: Int {
         event.attendees.filter { $0.status == .accepted }.count
     }
@@ -47,17 +72,19 @@ struct EventDetailView: View {
 
                     if let location = detailLocation {
                         detailRow(icon: "mappin.and.ellipse") {
-                            Text(location)
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(.primary)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .textSelection(.enabled)
+                            locationContent(location)
                         }
                     }
 
                     if let meetingLink = event.meetingLink {
                         detailRow(icon: "video") {
                             meetingLinkContent(meetingLink)
+                        }
+                    }
+
+                    if let url = detailURL {
+                        detailRow(icon: "link") {
+                            eventURLContent(url)
                         }
                     }
 
@@ -69,16 +96,11 @@ struct EventDetailView: View {
 
                     if let notes = event.notes, !notes.isEmpty {
                         detailRow(icon: "text.alignleft") {
-                            Text(notes)
-                                .font(.system(size: 12))
-                                .lineSpacing(2)
-                                .foregroundStyle(.primary.opacity(0.86))
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .textSelection(.enabled)
+                            LinkedNotesText(notes: notes)
                         }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 14)
                 .padding(.top, 4)
                 .padding(.bottom, 14)
@@ -94,7 +116,7 @@ struct EventDetailView: View {
 
     private var headerBar: some View {
         HStack(spacing: 8) {
-            YoteiIconButton(systemName: "chevron.left", pointSize: 12, side: 26, action: onBack)
+            YoteiIconButton(systemName: "chevron.left", label: "Back to Schedule", pointSize: 12, side: 26, action: onBack)
                 .help("Back to Schedule (Esc)")
 
             Spacer(minLength: 8)
@@ -112,7 +134,7 @@ struct EventDetailView: View {
 
                 Text(event.calendarTitle)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -147,7 +169,7 @@ struct EventDetailView: View {
                     .font(.system(size: 12.5))
                     .lineSpacing(2)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.vertical, 1)
@@ -181,6 +203,74 @@ struct EventDetailView: View {
         .help(meetingLink.url.absoluteString)
     }
 
+    @ViewBuilder
+    private func locationContent(_ location: String) -> some View {
+        if let destination = destination(forLocation: location) {
+            let isPlace = destination.host() == "maps.apple.com"
+            Button {
+                NSWorkspace.shared.open(destination)
+            } label: {
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(location)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(isPlace ? Color.primary : Color(nsColor: .linkColor))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if isPlace {
+                        Text("Open in Maps")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color(nsColor: .linkColor))
+                            .underline(isHoveringLocation)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isHoveringLocation = $0 }
+            .contextMenu {
+                Button("Copy Location") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(location, forType: .string)
+                }
+            }
+        } else {
+            Text(location)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+    }
+
+    @ViewBuilder
+    private func eventURLContent(_ url: URL) -> some View {
+        if YoteiActions.isClickable(url) {
+            Button {
+                NSWorkspace.shared.open(url)
+            } label: {
+                Text(Self.compactLinkText(url))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Color(nsColor: .linkColor))
+                    .underline(isHoveringURL)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isHoveringURL = $0 }
+            .help(url.absoluteString)
+        } else {
+            Text(url.absoluteString)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+        }
+    }
+
     private var attendeesContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(attendeeSummary)
@@ -192,7 +282,7 @@ struct EventDetailView: View {
                     HStack(spacing: 8) {
                         Text(Self.initials(for: attendee.name))
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
                             .frame(width: 24, height: 24)
                             .background(Circle().fill(Color.primary.opacity(0.08)))
 
@@ -207,7 +297,7 @@ struct EventDetailView: View {
                                    attendee.name.caseInsensitiveCompare("You") != .orderedSame {
                                     Text("You")
                                         .font(.system(size: 9.5, weight: .medium))
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(YoteiPalette.textSecondary)
                                         .padding(.horizontal, 5)
                                         .frame(height: 14)
                                         .background(Capsule().fill(YoteiPalette.controlFill))
@@ -217,7 +307,7 @@ struct EventDetailView: View {
                             if let email = attendee.email, email.caseInsensitiveCompare(attendee.name) != .orderedSame {
                                 Text(email)
                                     .font(.system(size: 10.5))
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(YoteiPalette.textSecondary)
                                     .lineLimit(1)
                                     .truncationMode(.middle)
                             }
@@ -229,7 +319,9 @@ struct EventDetailView: View {
                             .font(.system(size: 12))
                             .foregroundStyle(attendeeIconColor(for: attendee.status))
                             .help(attendeeStatusLabel(for: attendee.status))
+                            .accessibilityLabel(attendeeStatusLabel(for: attendee.status))
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
         }
@@ -251,7 +343,7 @@ struct EventDetailView: View {
             HStack(alignment: .top, spacing: 10) {
                 Image(systemName: icon)
                     .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .frame(width: 16, height: 16, alignment: .center)
 
                 content()
@@ -303,7 +395,7 @@ struct EventDetailView: View {
                     .frame(height: 30)
                     .background(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.accentColor.opacity(isHoveringJoin ? 0.86 : 1.0))
+                            .fill(isHoveringJoin ? YoteiPalette.accentFill.mix(with: .black, by: 0.14) : YoteiPalette.accentFill)
                     )
                     .contentShape(Rectangle())
                 }
@@ -350,13 +442,13 @@ struct EventDetailView: View {
     private func attendeeIconColor(for status: AttendeeStatus) -> Color {
         switch status {
         case .accepted:
-            return Color(nsColor: .systemGreen)
+            return YoteiPalette.live
         case .tentative:
-            return Color(nsColor: .systemOrange)
+            return YoteiPalette.imminent
         case .declined:
             return Color(nsColor: .systemRed)
         case .pending, .unknown:
-            return Color(nsColor: .tertiaryLabelColor)
+            return YoteiPalette.textSecondary
         }
     }
 
@@ -371,5 +463,40 @@ struct EventDetailView: View {
         case .pending, .unknown:
             return "No response"
         }
+    }
+}
+
+/// Event notes with web and email links detected and clickable. A separate view so that
+/// hover changes in the detail view do not rescan long notes.
+private struct LinkedNotesText: View {
+    let notes: String
+
+    var body: some View {
+        Text(Self.linked(notes))
+            .font(.system(size: 12))
+            .lineSpacing(2)
+            .foregroundStyle(.primary.opacity(0.86))
+            .tint(Color(nsColor: .linkColor))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+    }
+
+    private static let detector = try? NSDataDetector(
+        types: NSTextCheckingResult.CheckingType.link.rawValue
+    )
+
+    private static func linked(_ notes: String) -> AttributedString {
+        var text = AttributedString(notes)
+        let matches = detector?.matches(in: notes, range: NSRange(notes.startIndex..., in: notes)) ?? []
+        for match in matches {
+            guard let url = match.url, YoteiActions.isClickable(url),
+                  let stringRange = Range(match.range, in: notes),
+                  let range = Range(stringRange, in: text) else {
+                continue
+            }
+            text[range].link = url
+        }
+        return text
     }
 }

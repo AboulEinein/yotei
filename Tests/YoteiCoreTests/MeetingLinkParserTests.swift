@@ -115,4 +115,92 @@ struct MeetingLinkParserTests {
             #expect(MeetingLinkParser.detect(in: text) == nil)
         }
     }
+
+    @Test("Detects Teams v2 and cloud meeting links but not the Teams app itself")
+    func detectsTeamsV2AndCloudLinks() {
+        let meetings = [
+            "https://teams.microsoft.com/v2/?meetingjoin=true#/l/meetup-join/19:meeting_abc@thread.v2/0",
+            "https://teams.microsoft.com/v2/l/meetup-join/19%3ameeting_abc/0",
+            "https://teams.cloud.microsoft/l/meetup-join/19%3ameeting_abc/0",
+            "https://teams.cloud.microsoft/meet/2345678901?p=secret"
+        ]
+        for raw in meetings {
+            #expect(MeetingLinkParser.detect(in: raw)?.provider == .teams, "\(raw)")
+        }
+        for raw in [
+            "https://teams.microsoft.com/v2/",
+            "https://teams.cloud.microsoft/",
+            "https://teams.cloud.microsoft/l/channel/19%3aabc/General"
+        ] {
+            #expect(MeetingLinkParser.detect(in: raw) == nil, "\(raw)")
+        }
+    }
+
+    @Test("Detects Slack, Whereby, Jitsi, Chime, and GoToMeeting join links", arguments: [
+        ("https://app.slack.com/huddle/T0123/C0456", MeetingProvider.slack, "Slack"),
+        ("https://whereby.com/acme-standup", .whereby, "Whereby"),
+        ("https://acme.whereby.com/standup?roomKey=abc", .whereby, "Whereby"),
+        ("https://meet.jit.si/AcmeStandup", .jitsi, "Jitsi"),
+        ("https://chime.aws/1234567890", .chime, "Chime"),
+        ("https://app.chime.aws/meetings/1234567890", .chime, "Chime"),
+        ("https://meet.goto.com/123456789", .goToMeeting, "GoTo"),
+        ("https://global.gotomeeting.com/join/123456789", .goToMeeting, "GoTo")
+    ])
+    func detectsAdditionalProviders(raw: String, provider: MeetingProvider, label: String) {
+        let link = MeetingLinkParser.detect(in: "Join: \(raw).")
+        #expect(link?.provider == provider)
+        #expect(link?.displayLabel == label)
+        #expect(link?.url.absoluteString == raw)
+    }
+
+    @Test("Skips homepages, dial-in pages, and installer links that invites include next to the join link")
+    func ignoresAdditionalProviderNonMeetingPages() {
+        for raw in [
+            "https://app.slack.com/client/T0123/C0456",
+            "https://app.slack.com/huddle/",
+            "https://whereby.com/",
+            "https://whereby.com/information/pricing",
+            "https://meet.jit.si/",
+            "https://chime.aws/dialinnumbers/",
+            "https://app.chime.aws/download",
+            "https://meet.goto.com/install",
+            "https://global.gotomeeting.com/install/123456789"
+        ] {
+            #expect(MeetingLinkParser.detect(in: raw) == nil, "\(raw)")
+        }
+
+        let invite = "Get the app: https://meet.goto.com/install Join: https://meet.goto.com/123456789"
+        #expect(MeetingLinkParser.detect(in: invite)?.url.absoluteString == "https://meet.goto.com/123456789")
+    }
+
+    @Test("Unwraps Outlook SafeLinks and Google redirects to the real join URL")
+    func unwrapsRedirects() {
+        let zoom = "https://acme.zoom.us/j/94827163542?pwd=abc"
+        let encodedZoom = "https%3A%2F%2Facme.zoom.us%2Fj%2F94827163542%3Fpwd%3Dabc"
+        let safeLink = "https://nam02.safelinks.protection.outlook.com/?url=\(encodedZoom)&data=05%7C01&reserved=0"
+        let encodedSafeLink = safeLink.addingPercentEncoding(withAllowedCharacters: .alphanumerics)!
+
+        for wrapped in [
+            safeLink,
+            "https://www.google.com/url?q=\(encodedZoom)&sa=D&source=calendar",
+            "https://google.com/url?sa=t&url=\(encodedZoom)",
+            "https://www.google.com/url?q=\(encodedSafeLink)"
+        ] {
+            let link = MeetingLinkParser.detect(in: "Join <\(wrapped)>")
+            #expect(link?.provider == .zoom, "\(wrapped)")
+            #expect(link?.url.absoluteString == zoom, "\(wrapped)")
+        }
+    }
+
+    @Test("Ignores redirects to non-meeting pages, redirects without a target, and lookalike hosts")
+    func ignoresNonMeetingRedirects() {
+        for raw in [
+            "https://nam02.safelinks.protection.outlook.com/?url=https%3A%2F%2Fexample.com%2Fdoc",
+            "https://nam02.safelinks.protection.outlook.com/?data=1",
+            "https://www.google.com/search?q=https%3A%2F%2Fzoom.us%2Fj%2F123456789",
+            "https://safelinks.protection.outlook.com.evil.example/?url=https%3A%2F%2Fzoom.us%2Fj%2F123456789"
+        ] {
+            #expect(MeetingLinkParser.detect(in: raw) == nil, "\(raw)")
+        }
+    }
 }

@@ -39,6 +39,11 @@ public enum MeetingProvider: String, Sendable, Hashable, Codable, CaseIterable {
     case teams
     case webex
     case facetime
+    case slack
+    case whereby
+    case jitsi
+    case chime
+    case goToMeeting
     case other
 
     public var displayLabel: String {
@@ -48,6 +53,11 @@ public enum MeetingProvider: String, Sendable, Hashable, Codable, CaseIterable {
         case .teams: "Teams"
         case .webex: "Webex"
         case .facetime: "FaceTime"
+        case .slack: "Slack"
+        case .whereby: "Whereby"
+        case .jitsi: "Jitsi"
+        case .chime: "Chime"
+        case .goToMeeting: "GoTo"
         case .other: "Join"
         }
     }

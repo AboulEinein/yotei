@@ -60,6 +60,69 @@ public enum EventDateSpan {
     }
 }
 
+/// Events bucketed by the calendar days they overlap, so per-day lookups do not scan every event.
+///
+/// Day membership matches `EventDateSpan.overlaps` for the calendar the index was built with.
+public struct EventDayIndex: Sendable {
+    /// Events overlapping more days than this are kept in one list instead of a bucket per day,
+    /// which bounds the index size for events that run for years.
+    private static let maxBucketedDays = 60
+
+    public let calendar: Calendar
+    private var eventsByDay: [Date: [CalendarEvent]] = [:]
+    private var longEvents: [CalendarEvent] = []
+
+    /// Indexes `events`, limited to those in `calendarSet` when one is given.
+    public init(
+        events: [CalendarEvent],
+        calendarSet: CalendarSet? = nil,
+        calendar: Calendar = .current
+    ) {
+        self.calendar = calendar
+        for event in events {
+            if let calendarSet, !calendarSet.includes(calendarID: event.calendarID) {
+                continue
+            }
+            if let days = Self.overlappedDays(of: event, calendar: calendar) {
+                for day in days {
+                    eventsByDay[day, default: []].append(event)
+                }
+            } else {
+                longEvents.append(event)
+            }
+        }
+    }
+
+    /// Events overlapping the calendar day containing `date`, in no particular order.
+    public func events(on date: Date) -> [CalendarEvent] {
+        let bucketed = eventsByDay[calendar.startOfDay(for: date)] ?? []
+        guard !longEvents.isEmpty else { return bucketed }
+        return bucketed + longEvents.filter {
+            EventDateSpan.overlaps(event: $0, day: date, calendar: calendar)
+        }
+    }
+
+    /// Start of each day `event` overlaps, or `nil` when it overlaps more than `maxBucketedDays`.
+    private static func overlappedDays(of event: CalendarEvent, calendar: Calendar) -> [Date]? {
+        let firstDay = calendar.startOfDay(for: event.startDate)
+        let exclusiveEnd = event.isAllDay
+            ? EventDateSpan.allDayDayBounds(for: event, calendar: calendar).exclusiveEndDay
+            : event.endDate
+
+        var days = [firstDay]
+        var cursor = firstDay
+        while let next = calendar.date(byAdding: .day, value: 1, to: cursor).map(calendar.startOfDay(for:)),
+              next > cursor, next < exclusiveEnd {
+            if days.count == maxBucketedDays {
+                return nil
+            }
+            days.append(next)
+            cursor = next
+        }
+        return days
+    }
+}
+
 /// A single cell in the fixed 6×7 month grid.
 public struct MonthGridDay: Identifiable, Sendable, Hashable {
     public var id: Date { date }
@@ -128,6 +191,24 @@ public enum MonthGridBuilder {
         calendarSet: CalendarSet? = nil,
         calendar: Calendar = .current
     ) -> MonthGrid {
+        build(
+            monthDate: monthDate,
+            selectedDate: selectedDate,
+            today: today,
+            firstWeekday: firstWeekday,
+            dayIndex: EventDayIndex(events: events, calendarSet: calendarSet, calendar: calendar)
+        )
+    }
+
+    /// Builds a 42-cell (6×7) `MonthGrid` for `monthDate` from an existing day index, using the index's calendar.
+    public static func build(
+        monthDate: Date,
+        selectedDate: Date,
+        today: Date,
+        firstWeekday: FirstWeekday = .sunday,
+        dayIndex: EventDayIndex
+    ) -> MonthGrid {
+        let calendar = dayIndex.calendar
         let monthComponents = calendar.dateComponents([.year, .month], from: monthDate)
         let monthStart = calendar.startOfDay(
             for: calendar.date(from: monthComponents) ?? monthDate
@@ -145,20 +226,6 @@ public enum MonthGridBuilder {
             for: calendar.date(byAdding: .day, value: -leadingOffset, to: monthStart) ?? monthStart
         )
 
-        let filteredEvents: [CalendarEvent]
-        if let calendarSet {
-            filteredEvents = events.filter { calendarSet.includes(calendarID: $0.calendarID) }
-        } else {
-            filteredEvents = events
-        }
-
-        let sortedEvents = filteredEvents.sorted { lhs, rhs in
-            if lhs.startDate != rhs.startDate {
-                return lhs.startDate < rhs.startDate
-            }
-            return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
-        }
-
         var cells: [MonthGridDay] = []
         cells.reserveCapacity(cellCount)
 
@@ -170,16 +237,18 @@ public enum MonthGridBuilder {
             let cellMonth = calendar.component(.month, from: dayStart)
             let dayNumber = calendar.component(.day, from: dayStart)
 
-            var colors: [CalendarColor] = []
-            var seenColors = Set<CalendarColor>()
-            var count = 0
+            let dayEvents = dayIndex.events(on: dayStart).sorted { lhs, rhs in
+                if lhs.startDate != rhs.startDate {
+                    return lhs.startDate < rhs.startDate
+                }
+                return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+            }
 
-            for event in sortedEvents {
-                if EventDateSpan.overlaps(event: event, day: dayStart, calendar: calendar) {
-                    count += 1
-                    if colors.count < maxIndicatorDots && seenColors.insert(event.calendarColor).inserted {
-                        colors.append(event.calendarColor)
-                    }
+            var colors: [CalendarColor] = []
+            for event in dayEvents where !colors.contains(event.calendarColor) {
+                colors.append(event.calendarColor)
+                if colors.count == maxIndicatorDots {
+                    break
                 }
             }
 
@@ -191,7 +260,7 @@ public enum MonthGridBuilder {
                     isToday: dayStart == todayDay,
                     isSelected: dayStart == selectedDay,
                     indicatorColors: colors,
-                    eventCount: count
+                    eventCount: dayEvents.count
                 )
             )
         }

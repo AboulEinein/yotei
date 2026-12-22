@@ -59,18 +59,18 @@ struct GeneralSettingsView: View {
                     } minimumValueLabel: {
                         Image(systemName: "square.fill")
                             .font(.system(size: 9))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
                     } maximumValueLabel: {
                         Image(systemName: "square.dashed")
                             .font(.system(size: 9, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
                     }
                     .padding(.leading, 28)
 
                     Text("\(Int(round(store.setStore.preferences.clampedPopoverTransparency * 100)))%")
                         .font(.callout)
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .frame(width: 36, alignment: .trailing)
                 }
             }
@@ -83,7 +83,7 @@ struct GeneralSettingsView: View {
                 if let launchAtLoginNote {
                     Text(launchAtLoginNote)
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -99,7 +99,7 @@ struct GeneralSettingsView: View {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Version \(updateController.appVersionString)")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(YoteiPalette.textSecondary)
 
                         if let available = updateController.availableUpdate {
                             HStack(spacing: 4) {
@@ -140,17 +140,16 @@ struct GeneralSettingsView: View {
                 if !updateController.isConfiguredForAutoUpdates {
                     Text("Built from source — updates open GitHub Releases.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(YoteiPalette.textSecondary)
                         .multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
         .formStyle(.grouped)
-        .scrollDisabled(true)
         .contentMargins(.vertical, 10, for: .scrollContent)
+        .scrollBounceBehavior(.basedOnSize)
         .frame(width: 480)
-        .fixedSize(horizontal: false, vertical: true)
         .onAppear {
             calendarApps = YoteiActions.availableCalendarApps()
             syncLoginItemStatus()

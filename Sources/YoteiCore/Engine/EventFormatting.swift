@@ -60,6 +60,48 @@ public enum EventFormatting {
         return "\(startText) – \(endText)"
     }
 
+    /// Formats an event's time as it applies to one calendar day.
+    ///
+    /// A timed event that lasts at least a full day and touches several calendar days reads
+    /// `"Starts 9:00 AM"` on its first day, `"All day"` on days it covers completely (including a last
+    /// day that ends exactly at midnight), and `"Ends 9:00 PM"` on its last day. Every other timed event,
+    /// including one that merely crosses midnight, uses the plain time range.
+    public static func timeRange(
+        for event: CalendarEvent,
+        onDay day: Date,
+        calendar: Calendar = .current,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
+        if event.isAllDay {
+            return "All day"
+        }
+
+        let fullRange = timeRange(
+            startDate: event.startDate,
+            endDate: event.endDate,
+            calendar: calendar,
+            locale: locale
+        )
+        let dayStart = calendar.startOfDay(for: day)
+        let firstDay = calendar.startOfDay(for: event.startDate)
+        guard let oneDayAfterStart = calendar.date(byAdding: .day, value: 1, to: event.startDate),
+              let dayAfterFirst = calendar.date(byAdding: .day, value: 1, to: firstDay),
+              let nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart),
+              event.endDate >= oneDayAfterStart,
+              event.endDate > dayAfterFirst,
+              EventDateSpan.overlaps(event: event, day: dayStart, calendar: calendar) else {
+            return fullRange
+        }
+
+        if dayStart == firstDay {
+            return "Starts \(compactTime(event.startDate, calendar: calendar, locale: locale))"
+        }
+        if event.endDate >= calendar.startOfDay(for: nextDay) {
+            return "All day"
+        }
+        return "Ends \(compactTime(event.endDate, calendar: calendar, locale: locale))"
+    }
+
     /// Filters raw event locations for display:
     /// - Trims whitespace and returns `nil` for empty strings.
     /// - Strips raw `http://` and `https://` URLs.

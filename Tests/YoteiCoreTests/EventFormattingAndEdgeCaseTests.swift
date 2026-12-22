@@ -458,6 +458,16 @@ struct EventFormattingAndEdgeCaseTests {
         #expect(darkPurple.relativeLuminance < 0.35)
     }
 
+    @Test("Light Mode vibrant keeps orange and pink bright and on-hue instead of rust and maroon")
+    func lightModeVibrantKeepsWarmColorsRecognizable() {
+        for source in [CalendarColor.orange, .pink] {
+            let adjusted = source.adjusted(for: .vibrant, isDarkMode: false)
+            #expect(abs(Self.saturationAndBrightness(of: adjusted).b - 0.82) < 0.001)
+            #expect(Self.saturationAndBrightness(of: adjusted).s >= Self.saturationAndBrightness(of: source).s)
+            #expect(abs(adjusted.nsColor.hueComponent - source.nsColor.hueComponent) < 0.005)
+        }
+    }
+
     // MARK: - Reminder Detection & Single-Time Formatting
 
     @Test("CalendarEvent.isReminderEvent detects explicit flag and reminder/task calendars while ignoring regular calendars")

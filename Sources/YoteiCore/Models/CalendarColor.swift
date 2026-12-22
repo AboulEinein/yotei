@@ -110,7 +110,9 @@ public struct CalendarColor: Sendable, Hashable, Codable {
             if isDarkMode {
                 brightness = min(1.0, max(brightness * 1.20, 0.88))
             } else {
-                brightness = min(brightness, 0.72)
+                // Vivid hues stay bright enough to match Apple Calendar (orange must not turn brown);
+                // pale pastels are deepened further so white pill text stays legible.
+                brightness = min(brightness, rawSaturation >= 0.5 ? 0.82 : 0.72)
             }
         }
 

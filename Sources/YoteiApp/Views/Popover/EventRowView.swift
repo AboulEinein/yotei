@@ -3,6 +3,7 @@ import YoteiCore
 
 struct EventRowView: View {
     let item: DayScheduleItem
+    let day: Date
     let now: Date
     let calendar: Calendar
     let accountSymbolName: String?
@@ -17,6 +18,8 @@ struct EventRowView: View {
     private var event: CalendarEvent { item.event }
     private var isDeclined: Bool { event.currentUserStatus == .declined }
     private var isLive: Bool { item.timeState == .inProgress }
+    /// Past and declined events recede through color, not row opacity, so their text stays legible.
+    private var isMuted: Bool { item.timeState == .past || isDeclined }
     private var location: String? { YoteiDateFormatting.eventLocation(for: event) }
     private var adjustedCalendarColor: CalendarColor {
         event.calendarColor.adjusted(for: colorStyle, isDarkMode: colorScheme == .dark)
@@ -28,9 +31,9 @@ struct EventRowView: View {
     private var shouldShowJoinButton: Bool {
         guard event.meetingLink != nil else { return false }
         switch item.timeState {
-        case .inProgress:
+        case .inProgress, .imminent:
             return true
-        case .imminent, .upcoming:
+        case .upcoming:
             return isHovering
         case .past:
             return false
@@ -64,13 +67,14 @@ struct EventRowView: View {
                     symbolName: accountSymbolName,
                     isReminder: event.isReminderEvent
                 )
+                .opacity(isMuted ? 0.5 : 1)
                 .padding(.top, 1)
 
                 VStack(alignment: .leading, spacing: 1.5) {
                     Text(event.title)
                         .font(.system(size: 13, weight: isLive ? .semibold : .medium))
-                        .foregroundStyle(.primary)
-                        .strikethrough(isDeclined, color: .secondary)
+                        .foregroundStyle(isMuted ? YoteiPalette.textSecondary : Color.primary)
+                        .strikethrough(isDeclined, color: YoteiPalette.textSecondary)
                         .lineLimit(2)
                         .truncationMode(.tail)
                         .fixedSize(horizontal: false, vertical: true)
@@ -91,12 +95,13 @@ struct EventRowView: View {
                 }
                 .transition(.opacity)
                 .help("Join \(meetingLink.displayLabel)")
+                // The row exposes Join as a named action.
+                .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, 6)
         .padding(.vertical, isLive ? 7 : 4)
         .background(rowBackground)
-        .opacity(item.timeState == .past ? 0.45 : (isDeclined ? 0.6 : 1.0))
         .contentShape(Rectangle())
         .onTapGesture {
             onSelect()
@@ -107,6 +112,41 @@ struct EventRowView: View {
             }
         }
         .help("\(event.calendarTitle) · \(event.accountTitle)")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilitySummary)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onSelect() }
+        .accessibilityActions {
+            if let meetingLink = event.meetingLink, item.timeState != .past {
+                Button("Join \(meetingLink.displayLabel)") { onJoin(meetingLink) }
+            }
+        }
+    }
+
+    private var accessibilitySummary: String {
+        var parts = [event.title, YoteiDateFormatting.timeRange(for: event, onDay: day, calendar: calendar)]
+        switch item.timeState {
+        case .inProgress:
+            parts.append("in progress, \(remainingText)")
+        case .imminent:
+            parts.append("starts \(YoteiDateFormatting.imminentCountdown(for: event, now: now))")
+        case .past:
+            parts.append("ended")
+        case .upcoming:
+            break
+        }
+        if isDeclined {
+            parts.append("declined")
+        }
+        if let location {
+            parts.append(location)
+        }
+        parts.append("\(event.calendarTitle) calendar")
+        return parts.joined(separator: ", ")
+    }
+
+    private var remainingText: String {
+        "\(ScheduleEngine.formatDurationMinutes(event.endDate.timeIntervalSince(now))) left"
     }
 
     @ViewBuilder
@@ -126,17 +166,17 @@ struct EventRowView: View {
 
     private var metaLine: some View {
         HStack(spacing: 5) {
-            Text(YoteiDateFormatting.timeRange(for: event, calendar: calendar))
+            Text(YoteiDateFormatting.timeRange(for: event, onDay: day, calendar: calendar))
                 .font(.system(size: 11, weight: .regular))
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(YoteiPalette.textSecondary)
                 .lineLimit(1)
                 .layoutPriority(2)
 
             if let meetingLink = event.meetingLink {
                 Image(systemName: "video.fill")
                     .font(.system(size: 9, weight: .regular))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .help(meetingLink.displayLabel)
                     .layoutPriority(2)
             }
@@ -147,7 +187,7 @@ struct EventRowView: View {
             if let location {
                 Text(location)
                     .font(.system(size: 11, weight: .regular))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
             }
@@ -183,7 +223,7 @@ struct EventRowView: View {
             ZStack(alignment: .trailing) {
                 Text(event.calendarTitle)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .opacity(isHovering ? 0 : 1)
@@ -200,20 +240,22 @@ struct EventRowView: View {
     }
 
     private var calendarNamePill: some View {
-        Text(event.calendarTitle)
+        let pillOpacity = colorStyle == .subtle ? 0.18 : (colorStyle == .balanced ? 0.22 : 0.26)
+        // The live row tint sits under the pill and strengthens its color.
+        let liveTint = isLive ? 0.13 : 0
+
+        return Text(event.calendarTitle)
             .font(.system(size: 9.5, weight: .semibold))
-            .foregroundStyle(adjustedCalendarColor.pillForegroundColor(for: colorScheme))
+            .foregroundStyle(
+                adjustedCalendarColor.pillForegroundColor(for: colorScheme, pillOpacity: pillOpacity + liveTint)
+            )
             .lineLimit(1)
             .truncationMode(.tail)
             .padding(.horizontal, 6)
             .frame(height: 15)
             .background(
                 Capsule()
-                    .fill(
-                        adjustedCalendarColor.swiftUIColor.opacity(
-                            colorStyle == .subtle ? 0.18 : (colorStyle == .balanced ? 0.22 : 0.26)
-                        )
-                    )
+                    .fill(adjustedCalendarColor.swiftUIColor.opacity(pillOpacity))
             )
     }
 
@@ -226,7 +268,7 @@ struct EventRowView: View {
                     .fill(YoteiPalette.live)
                     .frame(width: 5, height: 5)
 
-                Text("\(ScheduleEngine.formatDurationMinutes(event.endDate.timeIntervalSince(now))) left")
+                Text(remainingText)
                     .font(.system(size: 10.5, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(YoteiPalette.live)

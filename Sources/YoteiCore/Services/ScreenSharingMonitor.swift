@@ -15,11 +15,6 @@ public final class ScreenSharingMonitor {
     /// Manual one-click privacy override (e.g. from the menu bar right-click menu).
     public var manualPrivacyMode: Bool = false
 
-    /// Combined privacy flag: `true` if either system screen sharing or manual privacy mode is active.
-    public var isPrivacyActive: Bool {
-        manualPrivacyMode || isSystemScreenSharing
-    }
-
     private let pollIntervalSeconds: TimeInterval
     private let detector: @MainActor () -> Bool
     private var pollTask: Task<Void, Never>?

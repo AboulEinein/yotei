@@ -19,7 +19,9 @@ public final class YoteiStore {
     public let calendarProvider: any CalendarProvider
     public let setStore: CalendarSetStore
     public let screenSharingMonitor: ScreenSharingMonitor
-    public let calendar: Calendar
+    /// Calendar used for all day and month boundaries. Follows the system calendar and time zone
+    /// unless a fixed calendar was passed to `init`.
+    public private(set) var calendar: Calendar
 
     public var displayedMonth: Date
     public var selectedDate: Date
@@ -31,7 +33,9 @@ public final class YoteiStore {
     public private(set) var scrollToTopToken: Int = 0
     public private(set) var accounts: [CalendarAccount] = []
     public private(set) var calendars: [YoteiCalendar] = []
-    public private(set) var events: [CalendarEvent] = []
+    public private(set) var events: [CalendarEvent] = [] {
+        didSet { eventsRevision &+= 1 }
+    }
     public var selectedEvent: CalendarEvent?
     public private(set) var isLoading: Bool = false
     public private(set) var authorizationStatus: CalendarAuthorizationStatus
@@ -39,11 +43,12 @@ public final class YoteiStore {
 
     private static let maxMergedWindowGapSeconds: TimeInterval = 60 * 86_400
     private static let remoteSourceSyncThrottleSeconds: TimeInterval = 30
-    private static let periodicRefreshIntervalSeconds: TimeInterval = 180
+    private static let periodicRefreshIntervalSeconds: TimeInterval = 900
 
     private let clockTickSeconds: TimeInterval
     private let changeDebounceNanoseconds: UInt64
     private let usesLiveClock: Bool
+    private let usesLiveCalendar: Bool
     private var lastKnownToday: Date
     private var lastRefreshDate: Date?
     private var lastRemoteSourceSyncDate: Date?
@@ -52,15 +57,24 @@ public final class YoteiStore {
     private var debounceRefreshTask: Task<Void, Never>?
     private var pendingRefreshTask: Task<Void, Never>?
     private var lifecycleTasks: [Task<Void, Never>] = []
-    private var fetchedMonthWindow: FetchWindow?
-    private var fetchedLiveWindow: FetchWindow?
+    private var fetchedWindows: [FetchWindow] = []
     private var refreshGeneration: UInt64 = 0
+
+    private struct DayIndexCache {
+        let eventsRevision: UInt64
+        let calendarSet: CalendarSet
+        let index: EventDayIndex
+    }
+
+    /// Identifies the current `events` value, so the cache check does not compare whole event arrays.
+    @ObservationIgnored private var eventsRevision: UInt64 = 0
+    @ObservationIgnored private var dayIndexCache: DayIndexCache?
 
     public init(
         calendarProvider: any CalendarProvider,
         setStore: CalendarSetStore = CalendarSetStore(),
         screenSharingMonitor: ScreenSharingMonitor = ScreenSharingMonitor(),
-        calendar: Calendar = .current,
+        calendar fixedCalendar: Calendar? = nil,
         initialDate: Date? = nil,
         clockTickSeconds: TimeInterval = 30.0,
         changeDebounceMilliseconds: UInt64 = 250
@@ -68,7 +82,9 @@ public final class YoteiStore {
         self.calendarProvider = calendarProvider
         self.setStore = setStore
         self.screenSharingMonitor = screenSharingMonitor
+        let calendar = fixedCalendar ?? .current
         self.calendar = calendar
+        self.usesLiveCalendar = (fixedCalendar == nil)
         self.clockTickSeconds = max(1.0, clockTickSeconds)
         self.changeDebounceNanoseconds = changeDebounceMilliseconds * 1_000_000
 
@@ -88,14 +104,6 @@ public final class YoteiStore {
         setStore.activeSet
     }
 
-    public var effectiveMenuBarSet: CalendarSet? {
-        activeSet
-    }
-
-    public var isMenuBarDecoupled: Bool {
-        false
-    }
-
     /// Returns `true` when events from `calendarID` are hidden from the menu bar upcoming ticker
     /// for the given Calendar Set (while remaining visible inside the popover).
     public func isExcludedFromMenuBar(calendarID: String, in set: CalendarSet) -> Bool {
@@ -113,15 +121,29 @@ public final class YoteiStore {
             || (screenSharingMonitor.isSystemScreenSharing && setStore.preferences.hideEventWhenScreenSharing)
     }
 
+    /// Events of the active Calendar Set indexed by day. Reused until `events`, `activeSet`, or
+    /// `calendar` changes, so scroll-driven highlight updates do not scan every event again.
+    internal var dayIndex: EventDayIndex {
+        // Reading all three here also registers them with Observation on a cache hit.
+        let (events, calendarSet, calendar) = (events, activeSet, calendar)
+        if let cache = dayIndexCache,
+           cache.eventsRevision == eventsRevision,
+           cache.calendarSet == calendarSet,
+           cache.index.calendar == calendar {
+            return cache.index
+        }
+        let index = EventDayIndex(events: events, calendarSet: calendarSet, calendar: calendar)
+        dayIndexCache = DayIndexCache(eventsRevision: eventsRevision, calendarSet: calendarSet, index: index)
+        return index
+    }
+
     public var monthGrid: MonthGrid {
         MonthGridBuilder.build(
             monthDate: displayedMonth,
             selectedDate: scrollHighlightedDate ?? selectedDate,
             today: now,
             firstWeekday: setStore.preferences.firstWeekday,
-            events: events,
-            calendarSet: activeSet,
-            calendar: calendar
+            dayIndex: dayIndex
         )
     }
 
@@ -130,9 +152,7 @@ public final class YoteiStore {
             selectedDate: selectedDate,
             now: now,
             horizonDays: 14,
-            events: events,
-            calendarSet: activeSet,
-            calendar: calendar
+            dayIndex: dayIndex
         )
     }
 
@@ -147,15 +167,6 @@ public final class YoteiStore {
             manualPrivacyHide: isMenuBarHiddenForPrivacy,
             calendar: calendar
         )
-    }
-
-    /// When the menu bar is pinned to a different Calendar Set and displays an event hidden from
-    /// the currently active popover set, returns that event so the popover can pin a compact "Next up" row.
-    public var pinnedNextUpEvent: MenuBarTickerEvent? {
-        guard let ticker = menuBarTicker.tickerEvent, ticker.isHiddenFromActivePopoverSet else {
-            return nil
-        }
-        return ticker
     }
 
     /// Returns `true` when the active Calendar Set includes calendars from 2 or more distinct accounts.
@@ -251,7 +262,7 @@ public final class YoteiStore {
 
     // MARK: - Lifecycle
 
-    /// Starts live clock updates, EventKit change observation, system day/wake/clock observation,
+    /// Starts live clock updates, EventKit change observation, system day/wake/clock/time zone observation,
     /// screen sharing monitoring, and performs an initial refresh.
     public func start() {
         stop()
@@ -311,7 +322,16 @@ public final class YoteiStore {
             }
         }
 
-        lifecycleTasks = [dayChangedTask, clockChangedTask, wakeTask]
+        let timeZoneChangedTask = Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .NSSystemTimeZoneDidChange) {
+                guard !Task.isCancelled, let self else { break }
+                if self.usesLiveCalendar {
+                    self.handleTimeZoneChange(currentDate: self.usesLiveClock ? Date() : self.now)
+                }
+            }
+        }
+
+        lifecycleTasks = [dayChangedTask, clockChangedTask, wakeTask, timeZoneChangedTask]
 
         scheduleRefresh(pullRemoteSources: true)
     }
@@ -355,8 +375,7 @@ public final class YoteiStore {
                 accounts = []
                 calendars = []
                 events = []
-                fetchedMonthWindow = nil
-                fetchedLiveWindow = nil
+                fetchedWindows = []
                 isLoading = false
             }
             return
@@ -375,39 +394,13 @@ public final class YoteiStore {
         }
         await calendarProvider.prepareForRefresh(pullRemoteSources: pullRemoteSources)
 
-        let (monthWindow, liveWindow, mergedWindow) = computeFetchWindows()
+        let windows = computeFetchWindows()
 
         async let fetchedAccounts = calendarProvider.fetchAccounts()
         async let fetchedCalendars = calendarProvider.fetchCalendars()
+        async let fetchedEvents = Self.fetchEvents(in: windows, from: calendarProvider)
 
-        let newEvents: [CalendarEvent]
-        let committedMonthWindow: FetchWindow
-        let committedLiveWindow: FetchWindow
-
-        if let mergedWindow {
-            async let fetchedSingleWindow = calendarProvider.fetchEvents(
-                from: mergedWindow.start,
-                to: mergedWindow.end
-            )
-            newEvents = Self.deduplicateEvents(await fetchedSingleWindow)
-            committedMonthWindow = mergedWindow
-            committedLiveWindow = mergedWindow
-        } else {
-            async let fetchedMonthEvents = calendarProvider.fetchEvents(
-                from: monthWindow.start,
-                to: monthWindow.end
-            )
-            async let fetchedLiveEvents = calendarProvider.fetchEvents(
-                from: liveWindow.start,
-                to: liveWindow.end
-            )
-            let (monthEvents, liveEvents) = await (fetchedMonthEvents, fetchedLiveEvents)
-            newEvents = Self.deduplicateEvents(monthEvents + liveEvents)
-            committedMonthWindow = monthWindow
-            committedLiveWindow = liveWindow
-        }
-
-        let (newAccounts, newCalendars) = await (fetchedAccounts, fetchedCalendars)
+        let (newAccounts, newCalendars, newEvents) = await (fetchedAccounts, fetchedCalendars, fetchedEvents)
 
         // Discard stale overlapping refresh results so newer refreshes always win.
         guard generation == refreshGeneration else {
@@ -417,18 +410,21 @@ public final class YoteiStore {
         accounts = newAccounts
         calendars = newCalendars
         events = newEvents
-        fetchedMonthWindow = committedMonthWindow
-        fetchedLiveWindow = committedLiveWindow
+        fetchedWindows = windows
         lastRefreshDate = refreshReferenceDate
 
         if calendarProvider is MockCalendarProvider {
             setStore.seedMockDefaultsIfNeeded(calendars: newCalendars)
         }
+        setStore.reconcileCalendars(with: newCalendars)
 
         // Keep selectedEvent synced if it still exists in the refreshed event list.
         if let currentSelected = selectedEvent {
             selectedEvent = newEvents.first(where: { $0.id == currentSelected.id })
         }
+
+        // Navigation during the awaits above may have moved outside the windows just committed.
+        ensureFetchedForSelection()
     }
 
     // MARK: - Navigation Actions
@@ -438,12 +434,8 @@ public final class YoteiStore {
         selectedDate = day
         scrollHighlightedDate = nil
         scrollToTopToken &+= 1
-        let targetMonth = Self.startOfMonth(for: day, calendar: calendar)
-        let monthChanged = targetMonth != displayedMonth
-        if monthChanged {
-            displayedMonth = targetMonth
-        }
-        ensureFetched(forSelectedDay: day, includeFullMonth: monthChanged)
+        displayedMonth = Self.startOfMonth(for: day, calendar: calendar)
+        ensureFetchedForSelection()
     }
 
     /// Updates the scroll-synced month grid highlight without mutating `selectedDate` or re-anchoring sections.
@@ -492,23 +484,20 @@ public final class YoteiStore {
         selectDate(now)
     }
 
-    /// Re-syncs `now` and refreshes events when opening the popover so external deletions/edits
+    /// Returns to today, re-syncs `now`, and refreshes events when opening the popover so external deletions/edits
     /// always clear promptly even if macOS coalesced an `.EKEventStoreChanged` notification.
     /// Remote account syncing (`refreshSourcesIfNecessary`) is throttled to avoid redundant traffic.
     public func handlePopoverOpened(currentDate: Date? = nil) {
         let reference = currentDate ?? (usesLiveClock ? Date() : now)
         if usesLiveClock || currentDate != nil {
             now = reference
-            let newToday = calendar.startOfDay(for: reference)
-            if newToday != lastKnownToday {
-                if selectedDate == lastKnownToday {
-                    selectedDate = newToday
-                    scrollHighlightedDate = nil
-                    displayedMonth = Self.startOfMonth(for: newToday, calendar: calendar)
-                }
-                lastKnownToday = newToday
-            }
         }
+        let today = calendar.startOfDay(for: reference)
+        lastKnownToday = today
+        selectedDate = today
+        displayedMonth = Self.startOfMonth(for: today, calendar: calendar)
+        scrollHighlightedDate = nil
+        scrollToTopToken &+= 1
 
         let shouldPullRemote: Bool
         if let lastSync = lastRemoteSourceSyncDate {
@@ -517,13 +506,6 @@ public final class YoteiStore {
             shouldPullRemote = true
         }
         scheduleRefresh(pullRemoteSources: shouldPullRemote)
-    }
-
-    /// Re-syncs `now` and advances `selectedDate` / `displayedMonth` when a day rollover occurs
-    /// while the user was viewing "today".
-    public func syncTodayIfNeeded() {
-        guard usesLiveClock else { return }
-        handleClockOrDayUpdate(currentDate: Date(), forceRefresh: false)
     }
 
     /// Processes a clock tick, day rollover, or system wake/clock-change event.
@@ -561,6 +543,34 @@ public final class YoteiStore {
         }
     }
 
+    /// Switches to `newCalendar` after a system time zone change and refreshes events.
+    ///
+    /// A selection or month that was tracking today moves to today in the new time zone. Any other
+    /// date keeps its year, month, and day, so Mar 14 stays Mar 14 instead of shifting with the offset.
+    public func handleTimeZoneChange(newCalendar: Calendar = .current, currentDate: Date = Date()) {
+        let oldCalendar = calendar
+        let newToday = newCalendar.startOfDay(for: currentDate)
+
+        func sameDay(_ date: Date) -> Date {
+            var rebased = oldCalendar
+            rebased.timeZone = newCalendar.timeZone
+            let components = oldCalendar.dateComponents([.era, .year, .month, .day], from: date)
+            return newCalendar.startOfDay(for: rebased.date(from: components) ?? date)
+        }
+
+        let wasTrackingToday = selectedDate == lastKnownToday
+        let wasShowingCurrentMonth = displayedMonth == Self.startOfMonth(for: lastKnownToday, calendar: oldCalendar)
+        let monthAnchor = wasTrackingToday && wasShowingCurrentMonth ? newToday : sameDay(displayedMonth)
+
+        selectedDate = wasTrackingToday ? newToday : sameDay(selectedDate)
+        displayedMonth = Self.startOfMonth(for: monthAnchor, calendar: newCalendar)
+        scrollHighlightedDate = scrollHighlightedDate.map(sameDay)
+        calendar = newCalendar
+        now = currentDate
+        lastKnownToday = newToday
+        scheduleRefresh(pullRemoteSources: false)
+    }
+
     /// Allows deterministic clock overrides in tests or previews.
     public func setCurrentTime(_ date: Date) {
         now = date
@@ -582,82 +592,84 @@ public final class YoteiStore {
         }
     }
 
-    private func computeFetchWindows() -> (month: FetchWindow, live: FetchWindow, merged: FetchWindow?) {
+    /// Windows to fetch for the displayed month, the menu bar ticker, and the selected day's agenda.
+    /// Windows at most `maxMergedWindowGapSeconds` apart are merged; distant ones stay separate because
+    /// EventKit truncates any single query spanning more than 4 years.
+    private func computeFetchWindows() -> [FetchWindow] {
         let monthStart = Self.startOfMonth(for: displayedMonth, calendar: calendar)
-        let monthWindow = FetchWindow(
-            start: calendar.date(byAdding: .day, value: -10, to: monthStart) ?? monthStart,
-            end: calendar.date(byAdding: .day, value: 45, to: monthStart) ?? monthStart
-        )
+        let required = [
+            fetchWindow(around: monthStart, daysBefore: 10, daysAfter: 45),
+            fetchWindow(around: calendar.startOfDay(for: now), daysBefore: 1, daysAfter: 15),
+            fetchWindow(around: calendar.startOfDay(for: selectedDate), daysBefore: 1, daysAfter: 15)
+        ].sorted { $0.start < $1.start }
 
-        let todayStart = calendar.startOfDay(for: now)
-        let liveWindow = FetchWindow(
-            start: calendar.date(byAdding: .day, value: -1, to: todayStart) ?? todayStart,
-            end: calendar.date(byAdding: .day, value: 15, to: todayStart) ?? todayStart
-        )
-
-        let earlier = monthWindow.start <= liveWindow.start ? monthWindow : liveWindow
-        let later = monthWindow.start <= liveWindow.start ? liveWindow : monthWindow
-        let gap = later.start.timeIntervalSince(earlier.end)
-
-        if gap <= Self.maxMergedWindowGapSeconds {
-            let merged = FetchWindow(
-                start: min(monthWindow.start, liveWindow.start),
-                end: max(monthWindow.end, liveWindow.end)
-            )
-            return (monthWindow, liveWindow, merged)
+        var merged: [FetchWindow] = []
+        for window in required {
+            if let last = merged.last,
+               window.start.timeIntervalSince(last.end) <= Self.maxMergedWindowGapSeconds {
+                merged[merged.count - 1] = FetchWindow(start: last.start, end: max(last.end, window.end))
+            } else {
+                merged.append(window)
+            }
         }
+        return merged
+    }
 
-        return (monthWindow, liveWindow, nil)
+    private func fetchWindow(around day: Date, daysBefore: Int, daysAfter: Int) -> FetchWindow {
+        FetchWindow(
+            start: calendar.date(byAdding: .day, value: -daysBefore, to: day) ?? day,
+            end: calendar.date(byAdding: .day, value: daysAfter, to: day) ?? day
+        )
+    }
+
+    private nonisolated static func fetchEvents(
+        in windows: [FetchWindow],
+        from provider: any CalendarProvider
+    ) async -> [CalendarEvent] {
+        await withTaskGroup(of: (Int, [CalendarEvent]).self) { group in
+            for (index, window) in windows.enumerated() {
+                group.addTask {
+                    (index, await provider.fetchEvents(from: window.start, to: window.end))
+                }
+            }
+            var results = [[CalendarEvent]](repeating: [], count: windows.count)
+            for await (index, events) in group {
+                results[index] = events
+            }
+            return deduplicateEvents(results.flatMap { $0 })
+        }
     }
 
     private func ensureFetchedForDisplayedMonth() {
+        if !isDisplayedMonthFetched || isLiveWindowStale(for: now) {
+            scheduleRefresh(pullRemoteSources: false)
+        }
+    }
+
+    private func ensureFetchedForSelection() {
+        if !isSelectedAgendaFetched || !isDisplayedMonthFetched || isLiveWindowStale(for: now) {
+            scheduleRefresh(pullRemoteSources: false)
+        }
+    }
+
+    private var isDisplayedMonthFetched: Bool {
         let monthStart = Self.startOfMonth(for: displayedMonth, calendar: calendar)
-        let requiredStart = calendar.date(byAdding: .day, value: -7, to: monthStart) ?? monthStart
-        let requiredEnd = calendar.date(byAdding: .day, value: 42, to: monthStart) ?? monthStart
-
-        if !isRangeCovered(start: requiredStart, end: requiredEnd) || isLiveWindowStale(for: now) {
-            scheduleRefresh(pullRemoteSources: false)
-        }
+        return isFetched(fetchWindow(around: monthStart, daysBefore: 7, daysAfter: 42))
     }
 
-    private func ensureFetched(forSelectedDay day: Date, includeFullMonth: Bool) {
-        let requiredStart: Date
-        let requiredEnd: Date
-
-        if includeFullMonth {
-            let monthStart = Self.startOfMonth(for: day, calendar: calendar)
-            requiredStart = calendar.date(byAdding: .day, value: -7, to: monthStart) ?? monthStart
-            requiredEnd = calendar.date(byAdding: .day, value: 42, to: monthStart) ?? monthStart
-        } else {
-            requiredStart = calendar.date(byAdding: .day, value: -1, to: day) ?? day
-            requiredEnd = calendar.date(byAdding: .day, value: 15, to: day) ?? day
-        }
-
-        if !isRangeCovered(start: requiredStart, end: requiredEnd) || isLiveWindowStale(for: now) {
-            scheduleRefresh(pullRemoteSources: false)
-        }
+    private var isSelectedAgendaFetched: Bool {
+        isFetched(fetchWindow(around: calendar.startOfDay(for: selectedDate), daysBefore: 1, daysAfter: 15))
     }
 
-    private func isRangeCovered(start: Date, end: Date) -> Bool {
-        if let month = fetchedMonthWindow, month.contains(start: start, end: end) {
-            return true
-        }
-        if let live = fetchedLiveWindow, live.contains(start: start, end: end) {
-            return true
-        }
-        return false
+    private func isFetched(_ required: FetchWindow) -> Bool {
+        fetchedWindows.contains { $0.contains(start: required.start, end: required.end) }
     }
 
     private func isLiveWindowStale(for date: Date) -> Bool {
-        guard let live = fetchedLiveWindow else {
-            return true
-        }
-        let todayStart = calendar.startOfDay(for: date)
-        let horizonEnd = calendar.date(byAdding: .day, value: 2, to: todayStart) ?? todayStart
-        return !live.contains(start: todayStart, end: horizonEnd)
+        !isFetched(fetchWindow(around: calendar.startOfDay(for: date), daysBefore: 0, daysAfter: 2))
     }
 
-    private static func deduplicateEvents(_ events: [CalendarEvent]) -> [CalendarEvent] {
+    private nonisolated static func deduplicateEvents(_ events: [CalendarEvent]) -> [CalendarEvent] {
         var seen = Set<String>()
         var unique: [CalendarEvent] = []
         unique.reserveCapacity(events.count)

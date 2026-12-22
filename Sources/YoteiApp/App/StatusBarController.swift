@@ -16,7 +16,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
 
     private var isObserving = false
     private var cachedIconDay: Int?
-    private var cachedIconHasUpdate: Bool = false
+    private var cachedIconBadge: YoteiMenuBarIcon.Badge?
     private var cachedIconImage: NSImage?
     private var keyMonitor: Any?
     private var globalClickMonitor: Any?
@@ -103,12 +103,14 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
             let colorStyle = store.setStore.preferences.calendarColorStyle
             let tickerStyle = store.setStore.preferences.menuBarTickerStyle
             let availableUpdate = updateController.availableUpdate
+            let authorizationStatus = store.authorizationStatus
             _ = tickerStyle
             updateStatusButton(
                 ticker: ticker,
                 now: now,
                 colorStyle: colorStyle,
-                availableUpdate: availableUpdate
+                availableUpdate: availableUpdate,
+                hasLostCalendarAccess: authorizationStatus == .denied || authorizationStatus == .restricted
             )
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
@@ -121,12 +123,13 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         ticker: MenuBarTickerState,
         now: Date,
         colorStyle: CalendarColorStyle,
-        availableUpdate: AvailableUpdate?
+        availableUpdate: AvailableUpdate?,
+        hasLostCalendarAccess: Bool
     ) {
         guard let button = statusItem.button else { return }
 
         let dayNumber = store.calendar.component(.day, from: now)
-        let hasUpdate = availableUpdate != nil
+        let badge: YoteiMenuBarIcon.Badge? = availableUpdate != nil ? .updateAvailable : nil
         let updateTooltipSuffix: String = if let availableUpdate {
             availableUpdate.isDownloadedReadyToInstall
                 ? " · Update v\(availableUpdate.version) ready to install"
@@ -135,20 +138,23 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
             ""
         }
 
+        if hasLostCalendarAccess {
+            showDateIcon(dateBadgeImage(forDay: dayNumber, badge: .calendarAccessNeeded), on: button)
+            describe(button, as: "Yotei — Calendar access needed (click to allow)" + updateTooltipSuffix)
+            return
+        }
+
         switch ticker {
         case .dateOnly, .hiddenForPrivacy, .noUpcomingEvent:
-            button.image = dateBadgeImage(forDay: dayNumber, showUpdateDot: hasUpdate)
-            button.imagePosition = .imageOnly
-            button.title = ""
-            button.attributedTitle = NSAttributedString(string: "")
+            showDateIcon(dateBadgeImage(forDay: dayNumber, badge: badge), on: button)
             let baseTip = ticker == .hiddenForPrivacy ? "Yotei (Privacy Mode)" : "Yotei"
-            button.toolTip = baseTip + updateTooltipSuffix
+            describe(button, as: baseTip + updateTooltipSuffix)
 
         case .event(let payload):
             if payload.isPrivacyCountdownOnly {
-                button.toolTip = "Yotei — \(payload.formattedLabel)" + updateTooltipSuffix
+                describe(button, as: "Yotei — \(payload.formattedLabel)" + updateTooltipSuffix)
             } else {
-                button.toolTip = "Yotei — \(payload.event.title) (\(payload.countdownText))" + updateTooltipSuffix
+                describe(button, as: "Yotei — \(payload.event.title) (\(payload.countdownText))" + updateTooltipSuffix)
             }
 
             let usesNativeInlineText = !payload.isPrivacyCountdownOnly
@@ -162,7 +168,7 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
                 let attributes: [NSAttributedString.Key: Any] = [
                     .font: font
                 ]
-                button.image = dateBadgeImage(forDay: dayNumber, showUpdateDot: hasUpdate)
+                button.image = dateBadgeImage(forDay: dayNumber, badge: badge)
                 button.imagePosition = .imageLeading
                 button.attributedTitle = NSAttributedString(
                     string: " \(inlineText)",
@@ -173,7 +179,8 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
                     day: dayNumber,
                     payload: payload,
                     colorStyle: colorStyle,
-                    showUpdateDot: hasUpdate
+                    badge: badge,
+                    isDevBuild: YoteiBuildEnvironment.isDevBuild
                 )
                 button.imagePosition = .imageOnly
                 button.title = ""
@@ -182,14 +189,31 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         }
     }
 
-    /// Returns the cached calendar icon for the given day of the month and update indicator state.
-    private func dateBadgeImage(forDay day: Int, showUpdateDot: Bool) -> NSImage {
-        if cachedIconDay == day, cachedIconHasUpdate == showUpdateDot, let cached = cachedIconImage {
+    private func showDateIcon(_ image: NSImage, on button: NSStatusBarButton) {
+        button.image = image
+        button.imagePosition = .imageOnly
+        button.title = ""
+        button.attributedTitle = NSAttributedString(string: "")
+    }
+
+    private func describe(_ button: NSStatusBarButton, as text: String) {
+        let fullText = YoteiBuildEnvironment.isDevBuild ? "[DEV] \(text)" : text
+        button.toolTip = fullText
+        button.setAccessibilityLabel(fullText)
+    }
+
+    /// Returns the cached calendar icon for the given day of the month and badge.
+    private func dateBadgeImage(forDay day: Int, badge: YoteiMenuBarIcon.Badge?) -> NSImage {
+        if cachedIconDay == day, cachedIconBadge == badge, let cached = cachedIconImage {
             return cached
         }
-        let image = YoteiMenuBarIcon.dateBadgeImage(forDay: day, showUpdateDot: showUpdateDot)
+        let image = YoteiMenuBarIcon.dateBadgeImage(
+            forDay: day,
+            badge: badge,
+            isDevBuild: YoteiBuildEnvironment.isDevBuild
+        )
         cachedIconDay = day
-        cachedIconHasUpdate = showUpdateDot
+        cachedIconBadge = badge
         cachedIconImage = image
         return image
     }
@@ -224,12 +248,22 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
         guard let button = statusItem.button else { return }
         let targetHeight = PopoverLayout.height(forScreen: button.window?.screen ?? NSScreen.main)
         popover.contentSize = NSSize(width: PopoverLayout.width, height: targetHeight)
-        store.handlePopoverOpened()
         store.selectedEvent = nil
+        store.handlePopoverOpened()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         installPopoverMonitors()
+        highlightStatusButtonWhilePopoverIsOpen()
+    }
+
+    /// The button clears its own highlight when the click that opened the popover ends, so the
+    /// highlight is applied on the next main actor turn.
+    private func highlightStatusButtonWhilePopoverIsOpen() {
+        Task { @MainActor [weak self] in
+            guard let self, self.popover.isShown else { return }
+            self.statusItem.button?.highlight(true)
+        }
     }
 
     private func closePopover() {
@@ -240,6 +274,10 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
     }
 
     // MARK: - NSPopoverDelegate
+
+    func popoverWillClose(_ notification: Notification) {
+        statusItem.button?.highlight(false)
+    }
 
     func popoverDidClose(_ notification: Notification) {
         removePopoverMonitors()
@@ -502,10 +540,12 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
             return true
 
         case .previousMonth:
+            store.selectedEvent = nil
             store.navigateMonth(by: -1)
             return true
 
         case .nextMonth:
+            store.selectedEvent = nil
             store.navigateMonth(by: 1)
             return true
 
@@ -514,7 +554,9 @@ final class StatusBarController: NSObject, NSPopoverDelegate, NSMenuDelegate {
             return true
 
         case .quickJoin:
-            if let eventToJoin = YoteiActions.quickJoinEvent(in: store),
+            if let viewedLink = store.selectedEvent?.meetingLink {
+                YoteiActions.openMeetingLink(viewedLink)
+            } else if let eventToJoin = YoteiActions.quickJoinEvent(in: store),
                let meetingLink = eventToJoin.meetingLink {
                 YoteiActions.openMeetingLink(meetingLink)
             }

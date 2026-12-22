@@ -8,26 +8,40 @@ import YoteiCore
 /// typography and stroke weight match the other system menu bar extras.
 @MainActor
 enum YoteiMenuBarIcon {
+    /// Corner dot on the calendar icon.
+    enum Badge {
+        case updateAvailable
+        case calendarAccessNeeded
+
+        fileprivate var color: NSColor {
+            switch self {
+            case .updateAvailable: .controlAccentColor
+            case .calendarAccessNeeded: .systemOrange
+            }
+        }
+    }
+
     /// Same point size and weight as the system Wi-Fi and Control Center glyphs,
     /// so the icon shares their optical height next to 13pt menu bar text.
     private static let baseConfiguration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
 
     private static let statusBarHeight: CGFloat = 22
-    private static let maxStackedTextWidth: CGFloat = 156
+    private static let maxStackedTextWidth: CGFloat = 210
 
-    static func dateBadgeImage(forDay day: Int, showUpdateDot: Bool = false) -> NSImage {
+    static func dateBadgeImage(forDay day: Int, badge: Badge? = nil, isDevBuild: Bool = false) -> NSImage {
         let clampedDay = max(1, min(31, day))
         let symbol = NSImage(systemSymbolName: "\(clampedDay).calendar", accessibilityDescription: "Yotei")
             ?? NSImage(systemSymbolName: "calendar", accessibilityDescription: "Yotei")
             ?? NSImage()
         let base = symbol.withSymbolConfiguration(baseConfiguration) ?? symbol
-        if !showUpdateDot {
+        guard badge != nil || isDevBuild else {
             base.isTemplate = true
             return base
         }
 
         let iconSize = base.size
-        let canvasSize = NSSize(width: ceil(iconSize.width + 3), height: statusBarHeight)
+        let extraWidth: CGFloat = (badge != nil || isDevBuild) ? 3 : 0
+        let canvasSize = NSSize(width: ceil(iconSize.width + extraWidth), height: statusBarHeight)
         let image = NSImage(size: canvasSize, flipped: true) { _ in
             let iconRect = NSRect(
                 x: 0,
@@ -35,7 +49,7 @@ enum YoteiMenuBarIcon {
                 width: iconSize.width,
                 height: iconSize.height
             )
-            drawTintedCalendarSymbol(day: clampedDay, in: iconRect, showUpdateDot: true)
+            drawTintedCalendarSymbol(day: clampedDay, in: iconRect, badge: badge, isDevBuild: isDevBuild)
             return true
         }
         image.isTemplate = false
@@ -52,7 +66,8 @@ enum YoteiMenuBarIcon {
         day: Int,
         payload: MenuBarTickerEvent,
         colorStyle: CalendarColorStyle,
-        showUpdateDot: Bool = false
+        badge: Badge? = nil,
+        isDevBuild: Bool = false
     ) -> NSImage {
         let effectiveMode = resolvedRenderMode(for: payload)
         let clampedDay = max(1, min(31, day))
@@ -63,7 +78,7 @@ enum YoteiMenuBarIcon {
 
         switch effectiveMode {
         case .stacked(let topText, let bottomText):
-            let topFont = NSFont.systemFont(ofSize: 9.5, weight: .semibold)
+            let topFont = NSFont.systemFont(ofSize: 10, weight: .semibold)
             let bottomFont = NSFont.monospacedDigitSystemFont(ofSize: 8.5, weight: .medium)
 
             let topMeasured = measureSingleLine(topText, font: topFont)
@@ -84,7 +99,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ), showUpdateDot: showUpdateDot)
+                ), badge: badge, isDevBuild: isDevBuild)
 
                 let dotX = iconSize.width + gapIconToDot
                 let dotRect = NSRect(
@@ -107,7 +122,7 @@ enum YoteiMenuBarIcon {
                 ]
                 let bottomAttrs: [NSAttributedString.Key: Any] = [
                     .font: bottomFont,
-                    .foregroundColor: NSColor.labelColor.withAlphaComponent(0.70),
+                    .foregroundColor: NSColor.labelColor.withAlphaComponent(0.84),
                     .paragraphStyle: paragraph
                 ]
 
@@ -147,7 +162,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ), showUpdateDot: showUpdateDot)
+                ), badge: badge, isDevBuild: isDevBuild)
 
                 let dotX = iconSize.width + gapIconToDot
                 let dotRect = NSRect(
@@ -189,7 +204,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ), showUpdateDot: showUpdateDot)
+                ), badge: badge, isDevBuild: isDevBuild)
 
                 let dotRect = NSRect(
                     x: iconSize.width + gapIconToDot,
@@ -223,7 +238,7 @@ enum YoteiMenuBarIcon {
                     y: (statusBarHeight - iconSize.height) / 2,
                     width: iconSize.width,
                     height: iconSize.height
-                ), showUpdateDot: showUpdateDot)
+                ), badge: badge, isDevBuild: isDevBuild)
 
                 let pillX = iconSize.width + gapIconToPill
                 let pillRect = NSRect(
@@ -316,7 +331,12 @@ enum YoteiMenuBarIcon {
         return payload.event.calendarColor.adjusted(for: colorStyle, isDarkMode: isDark).nsColor
     }
 
-    private static func drawTintedCalendarSymbol(day: Int, in rect: NSRect, showUpdateDot: Bool = false) {
+    private static func drawTintedCalendarSymbol(
+        day: Int,
+        in rect: NSRect,
+        badge: Badge? = nil,
+        isDevBuild: Bool = false
+    ) {
         let paletteConfig = baseConfiguration.applying(
             NSImage.SymbolConfiguration(paletteColors: [NSColor.labelColor])
         )
@@ -326,7 +346,7 @@ enum YoteiMenuBarIcon {
         let tinted = raw.withSymbolConfiguration(paletteConfig) ?? raw
         tinted.draw(in: rect)
 
-        if showUpdateDot {
+        if let badge {
             let dotSize: CGFloat = 5.5
             let dotRect = NSRect(
                 x: rect.maxX - dotSize + 1.5,
@@ -341,7 +361,28 @@ enum YoteiMenuBarIcon {
                 context.fillEllipse(in: dotRect.insetBy(dx: -1.25, dy: -1.25))
                 context.restoreGState()
             }
-            NSColor.controlAccentColor.setFill()
+            badge.color.setFill()
+            NSBezierPath(ovalIn: dotRect).fill()
+        }
+
+        if isDevBuild {
+            let dotSize: CGFloat = 5.5
+            let dotRect = NSRect(
+                x: rect.maxX - dotSize + 1.5,
+                y: min(statusBarHeight - dotSize - 1.0, rect.maxY - dotSize + 1.0),
+                width: dotSize,
+                height: dotSize
+            )
+            if let context = NSGraphicsContext.current?.cgContext {
+                context.saveGState()
+                context.setBlendMode(.clear)
+                context.fillEllipse(in: dotRect.insetBy(dx: -1.25, dy: -1.25))
+                context.restoreGState()
+            }
+            let devColor = isCurrentAppearanceDark()
+                ? NSColor(srgbRed: 0.68, green: 0.42, blue: 1.0, alpha: 1)
+                : NSColor(srgbRed: 0.48, green: 0.16, blue: 0.88, alpha: 1)
+            devColor.setFill()
             NSBezierPath(ovalIn: dotRect).fill()
         }
     }

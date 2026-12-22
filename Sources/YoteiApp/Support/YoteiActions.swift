@@ -1,4 +1,5 @@
 import AppKit
+import EventKit
 import Foundation
 import YoteiCore
 
@@ -25,12 +26,51 @@ enum YoteiActions {
         "com.microsoft.Outlook"
     ]
 
+    /// URL schemes opened on a click. Invitations carry text written by other people, so schemes
+    /// that launch files or mount servers (`file:`, `smb:`) stay plain text.
+    private static let clickableSchemes: Set<String> = [
+        "http", "https", "mailto", "tel", "facetime", "facetime-audio"
+    ]
+
+    private static var cachedCalendarApps: [CalendarAppOption]?
+
     static func openMeetingLink(_ link: MeetingLink) {
         NSWorkspace.shared.open(link.url)
     }
 
-    /// Discovers installed macOS calendar apps (plus Google Calendar in browser).
+    static func isClickable(_ url: URL) -> Bool {
+        clickableSchemes.contains(url.scheme?.lowercased() ?? "")
+    }
+
+    /// Apple Maps search for a location. Line breaks in a postal address become commas.
+    static func mapsURL(forLocation location: String) -> URL? {
+        let query = location
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        // `URLQueryItem` leaves "+" as is, and a query string reads it as a space.
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        guard let encoded = query.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "https://maps.apple.com/?q=\(encoded)")
+    }
+
+    /// Installed macOS calendar apps plus Google Calendar in the browser, scanned on first use
+    /// and again after `invalidateCalendarApps()`.
     static func availableCalendarApps() -> [CalendarAppOption] {
+        if let cachedCalendarApps {
+            return cachedCalendarApps
+        }
+        let apps = discoverCalendarApps()
+        cachedCalendarApps = apps
+        return apps
+    }
+
+    static func invalidateCalendarApps() {
+        cachedCalendarApps = nil
+    }
+
+    private static func discoverCalendarApps() -> [CalendarAppOption] {
         var foundByID: [String: CalendarAppOption] = [:]
         let ownBundleID = Bundle.main.bundleIdentifier ?? "com.adham.yotei"
 
@@ -130,13 +170,42 @@ enum YoteiActions {
             return
         }
 
-        // Launch the selected macOS calendar app directly (never uses iOS-only calshow: URLs)
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = true
+
+        if targetID == appleCalendarBundleID,
+           let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: targetID),
+           let url = appleCalendarURL(for: event) {
+            NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: config)
+            return
+        }
+
         if let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: targetID)
             ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: appleCalendarBundleID) {
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = true
             NSWorkspace.shared.openApplication(at: appURL, configuration: config)
         }
+    }
+
+    /// Deep link that shows one event occurrence in Apple Calendar.
+    ///
+    /// Calendar on macOS handles `ical://ekevent/` and has no `calshow:` handler. Recurring events
+    /// need the occurrence start in UTC ahead of the identifier.
+    private static func appleCalendarURL(for event: CalendarEvent) -> URL? {
+        guard EKEventStore.authorizationStatus(for: .event) == .fullAccess,
+              let stored = EKEventStore().event(withIdentifier: event.eventIdentifier),
+              let identifier = stored.calendarItemIdentifier
+                .addingPercentEncoding(withAllowedCharacters: .alphanumerics) else {
+            return nil
+        }
+        var occurrence = ""
+        if stored.hasRecurrenceRules {
+            let formatter = DateFormatter()
+            formatter.locale = Locale(identifier: "en_US_POSIX")
+            formatter.timeZone = TimeZone(identifier: "UTC")
+            formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+            occurrence = formatter.string(from: event.startDate) + "/"
+        }
+        return URL(string: "ical://ekevent/\(occurrence)\(identifier)?method=show&options=more")
     }
 
     static func openCalendarPrivacySettings() {
@@ -145,14 +214,10 @@ enum YoteiActions {
         }
     }
 
-    /// Resolves the best meeting link to join for `⌘J`.
-    /// Capped to events that are `.inProgress`, `.imminent`, or upcoming within the configured lookahead window.
+    /// Resolves the best meeting to join for `⌘J`: the most recently started live meeting, else the
+    /// next one starting within the configured lookahead window. A live meeting wins even when
+    /// another starts in a few minutes.
     static func quickJoinEvent(in store: YoteiStore) -> CalendarEvent? {
-        if let tickerEvent = store.menuBarTicker.tickerEvent?.event,
-           tickerEvent.meetingLink != nil {
-            return tickerEvent
-        }
-
         let activeSet = store.activeSet
         let lookaheadSeconds = Double(max(1, store.setStore.preferences.menuBarLookaheadHours)) * 3600.0
         let lookaheadEnd = store.now.addingTimeInterval(lookaheadSeconds)
@@ -166,16 +231,10 @@ enum YoteiActions {
             (event: event, state: ScheduleEngine.eventTimeState(for: event, now: store.now, calendar: store.calendar))
         }
 
-        if let imminent = states.first(where: { $0.state == .imminent }) {
-            return imminent.event
-        }
-        if let live = states.first(where: { $0.state == .inProgress }) {
+        if let live = states.last(where: { $0.state == .inProgress }) {
             return live.event
         }
-        if let upcoming = states.first(where: { $0.state == .upcoming && $0.event.startDate <= lookaheadEnd }) {
-            return upcoming.event
-        }
-        return nil
+        return states.first(where: { $0.state != .past && $0.event.startDate <= lookaheadEnd })?.event
     }
 
     /// Resolves the primary event on the currently selected day for `Return`.
@@ -199,22 +258,21 @@ enum YoteiActions {
         return selectedSection.allDayItems.first?.event
     }
 
-    /// Returns up to `limit` distinct calendar colors belonging to a Calendar Set.
+    /// Returns up to `limit` distinct colors sampled evenly across a Calendar Set's calendars, so
+    /// sets that share their first few calendars still get different color stacks.
     static func indicatorColors(
         for set: CalendarSet,
         calendars: [YoteiCalendar],
         limit: Int = 3
     ) -> [CalendarColor] {
-        var colors: [CalendarColor] = []
         var seen = Set<CalendarColor>()
-        for calendar in calendars where set.includes(calendarID: calendar.id) {
-            if seen.insert(calendar.color).inserted {
-                colors.append(calendar.color)
-                if colors.count >= limit {
-                    break
-                }
-            }
+        let colors = calendars
+            .filter { set.includes(calendarID: $0.id) }
+            .map(\.color)
+            .filter { seen.insert($0).inserted }
+        guard limit > 1, colors.count > limit else {
+            return Array(colors.prefix(limit))
         }
-        return colors
+        return (0..<limit).map { colors[$0 * (colors.count - 1) / (limit - 1)] }
     }
 }

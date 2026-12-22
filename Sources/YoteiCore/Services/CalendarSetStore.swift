@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 
 /// Manages user-defined Calendar Sets, active selection, and `YoteiPreferences` with JSON persistence.
 @MainActor
@@ -9,6 +10,21 @@ public final class CalendarSetStore {
         var sets: [CalendarSet]
         var activeSetID: UUID
         var preferences: YoteiPreferences
+        /// Number of stored set entries that could not be decoded and were skipped.
+        var skippedSetCount = 0
+
+        private enum CodingKeys: String, CodingKey {
+            case sets, activeSetID, preferences
+        }
+
+        /// Decodes to `nil` instead of throwing, so one bad entry does not fail the whole array.
+        private struct LenientSet: Decodable {
+            let value: CalendarSet?
+
+            init(from decoder: Decoder) throws {
+                value = try? CalendarSet(from: decoder)
+            }
+        }
 
         init(sets: [CalendarSet], activeSetID: UUID, preferences: YoteiPreferences) {
             self.sets = sets
@@ -18,7 +34,9 @@ public final class CalendarSetStore {
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            self.sets = try container.decode([CalendarSet].self, forKey: .sets)
+            let entries = try container.decode([LenientSet].self, forKey: .sets)
+            self.sets = entries.compactMap(\.value)
+            self.skippedSetCount = entries.count - sets.count
             self.activeSetID = (try? container.decodeIfPresent(UUID.self, forKey: .activeSetID))
                 ?? CalendarSet.allCalendarsID
             self.preferences = (try? container.decodeIfPresent(YoteiPreferences.self, forKey: .preferences))
@@ -38,6 +56,9 @@ public final class CalendarSetStore {
 
     public let storageURL: URL?
     private var isRestoring = false
+    /// Set when an unreadable `state.json` could not be backed up, so it is never overwritten this session.
+    private var isSavingDisabled = false
+    private static let logger = Logger(subsystem: "com.adham.yotei", category: "CalendarSetStore")
 
     public static var defaultStorageURL: URL {
         let appSupport = FileManager.default.urls(
@@ -118,6 +139,7 @@ public final class CalendarSetStore {
                 name: trimmed.isEmpty ? existing.name : trimmed,
                 calendarIDs: [],
                 menuBarExcludedCalendarIDs: updated.menuBarExcludedCalendarIDs,
+                calendarFallbacks: updated.calendarFallbacks,
                 isAllCalendars: true
             )
         } else {
@@ -127,6 +149,7 @@ public final class CalendarSetStore {
                 name: trimmed.isEmpty ? existing.name : trimmed,
                 calendarIDs: updated.calendarIDs,
                 menuBarExcludedCalendarIDs: updated.menuBarExcludedCalendarIDs,
+                calendarFallbacks: updated.calendarFallbacks,
                 isAllCalendars: false
             )
         }
@@ -158,11 +181,6 @@ public final class CalendarSetStore {
 
         if activeSetID == id {
             activeSetID = allCalendarsSet.id
-        }
-        if case .set(let pinnedID) = preferences.menuBarSource, pinnedID == id {
-            isRestoring = true
-            preferences.menuBarSource = .followActiveSet
-            isRestoring = false
         }
 
         enforceInvariants()
@@ -211,6 +229,55 @@ public final class CalendarSetStore {
         var copy = preferences
         mutate(&copy)
         preferences = copy
+    }
+
+    // MARK: - Calendar Identifier Healing
+
+    /// Matches the sets against the calendars EventKit currently reports.
+    ///
+    /// Records the title and account of every referenced calendar, and replaces an identifier that
+    /// has disappeared with the only available calendar sharing its recorded title and account.
+    /// Calendars whose title and account are not unique are never recorded, because after one of them is
+    /// deleted the other would look like its replacement.
+    public func reconcileCalendars(with calendars: [YoteiCalendar]) {
+        guard !calendars.isEmpty else { return }
+
+        let descriptorsByID = Dictionary(
+            calendars.map { ($0.id, CalendarFallbackDescriptor(calendar: $0)) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let uniqueIDs = Dictionary(grouping: descriptorsByID.keys) { descriptorsByID[$0]! }
+            .compactMapValues { $0.count == 1 ? $0[0] : nil }
+
+        let reconciled = sets.map { set in
+            var result = set
+            result.calendarFallbacks = [:]
+            for id in set.calendarIDs.union(set.menuBarExcludedCalendarIDs) {
+                if let descriptor = descriptorsByID[id] {
+                    if uniqueIDs[descriptor] != nil {
+                        result.calendarFallbacks[id] = descriptor
+                    }
+                    continue
+                }
+                guard let fallback = set.calendarFallbacks[id] else { continue }
+                guard let newID = uniqueIDs[fallback] else {
+                    result.calendarFallbacks[id] = fallback
+                    continue
+                }
+                if result.calendarIDs.remove(id) != nil {
+                    result.calendarIDs.insert(newID)
+                }
+                if result.menuBarExcludedCalendarIDs.remove(id) != nil {
+                    result.menuBarExcludedCalendarIDs.insert(newID)
+                }
+                result.calendarFallbacks[newID] = fallback
+            }
+            return result
+        }
+
+        guard reconciled != sets else { return }
+        sets = reconciled
+        save()
     }
 
     // MARK: - First-Run Mock Seeding
@@ -272,14 +339,6 @@ public final class CalendarSetStore {
         if !sets.contains(where: { $0.id == activeSetID }) {
             activeSetID = allCalendarsSet.id
         }
-
-        // Ensure pinned menu bar source points to an existing set.
-        if case .set(let pinnedID) = preferences.menuBarSource,
-           !sets.contains(where: { $0.id == pinnedID }) {
-            isRestoring = true
-            preferences.menuBarSource = .followActiveSet
-            isRestoring = false
-        }
     }
 
     private func load() {
@@ -288,21 +347,44 @@ public final class CalendarSetStore {
         }
         do {
             let data = try Data(contentsOf: storageURL)
-            let decoder = JSONDecoder()
-            let state = try decoder.decode(PersistedState.self, from: data)
+            let state = try JSONDecoder().decode(PersistedState.self, from: data)
+            if state.skippedSetCount > 0 {
+                Self.logger.error("Skipped \(state.skippedSetCount) unreadable Calendar Set(s) in state.json")
+                backUpUnreadableState(at: storageURL)
+            }
             isRestoring = true
             sets = state.sets
             activeSetID = state.activeSetID
             preferences = state.preferences
             isRestoring = false
+            if state.skippedSetCount > 0 {
+                enforceInvariants()
+                save()
+            }
         } catch {
-            isRestoring = false
-            // Fall back cleanly to defaults if persisted file is corrupted.
+            Self.logger.error("Could not read state.json: \(error.localizedDescription, privacy: .public)")
+            backUpUnreadableState(at: storageURL)
+        }
+    }
+
+    /// Moves `state.json` to `state.corrupt-<epoch milliseconds>.json` in the same directory.
+    private func backUpUnreadableState(at url: URL) {
+        let baseName = url.deletingPathExtension().lastPathComponent
+        let timestamp = Int(Date().timeIntervalSince1970 * 1_000)
+        let backupURL = url.deletingLastPathComponent()
+            .appendingPathComponent("\(baseName).corrupt-\(timestamp).json", isDirectory: false)
+        do {
+            try FileManager.default.moveItem(at: url, to: backupURL)
+        } catch {
+            isSavingDisabled = true
+            Self.logger.error(
+                "Could not back up state.json, saving is off: \(error.localizedDescription, privacy: .public)"
+            )
         }
     }
 
     private func save() {
-        guard let storageURL else { return }
+        guard let storageURL, !isSavingDisabled else { return }
         let payload = PersistedState(
             sets: sets,
             activeSetID: activeSetID,
@@ -319,7 +401,8 @@ public final class CalendarSetStore {
             let data = try encoder.encode(payload)
             try data.write(to: storageURL, options: .atomic)
         } catch {
-            // Persistence errors are non-fatal; in-memory state remains authoritative.
+            // Non-fatal: in-memory state remains authoritative.
+            Self.logger.error("Could not save state.json: \(error.localizedDescription, privacy: .public)")
         }
     }
 }

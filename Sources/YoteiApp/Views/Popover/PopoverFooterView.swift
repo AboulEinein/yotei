@@ -15,26 +15,44 @@ struct PopoverFooterView: View {
     var body: some View {
         ZStack {
             HStack(spacing: 4) {
+                if YoteiBuildEnvironment.isDevBuild {
+                    let devAccent = colorScheme == .dark
+                        ? Color(red: 0.72, green: 0.50, blue: 1.0)
+                        : Color(red: 0.46, green: 0.16, blue: 0.86)
+                    Text("DEV")
+                        .font(.system(size: 9, weight: .bold, design: .rounded))
+                        .tracking(0.5)
+                        .foregroundStyle(devAccent)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(
+                            Capsule()
+                                .fill(devAccent.opacity(colorScheme == .dark ? 0.20 : 0.14))
+                                .overlay(
+                                    Capsule()
+                                        .strokeBorder(devAccent.opacity(colorScheme == .dark ? 0.55 : 0.40), lineWidth: 0.75)
+                                )
+                        )
+                        .help("Local development build")
+                        .accessibilityLabel("Development build")
+                }
+
                 // Left: privacy status icon shown only when active
                 if store.isMenuBarHiddenForPrivacy {
-                    YoteiIconButton(systemName: "eye.slash.fill", weight: .medium, side: 26) {
+                    YoteiIconButton(systemName: "eye.slash.fill", label: privacyHelp, weight: .medium, side: 26) {
                         if store.screenSharingMonitor.manualPrivacyMode {
                             store.screenSharingMonitor.manualPrivacyMode = false
                         } else {
                             onOpenSettings(.menuBar)
                         }
                     }
-                    .help(
-                        store.screenSharingMonitor.manualPrivacyMode
-                            ? "Manual privacy mode active — click to show menu bar event text"
-                            : "Hidden during display mirroring or Screen Sharing — click to open Menu Bar settings"
-                    )
+                    .help(privacyHelp)
                 }
 
                 Spacer(minLength: 4)
 
                 // Right: Settings gear
-                YoteiIconButton(systemName: "gearshape", pointSize: 12.5, weight: .regular, side: 26) {
+                YoteiIconButton(systemName: "gearshape", label: "Yotei Settings", pointSize: 12.5, weight: .regular, side: 26) {
                     onOpenSettings(.calendarSets)
                 }
                 .help("Yotei Settings (⌘,)")
@@ -94,7 +112,7 @@ struct PopoverFooterView: View {
 
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.system(size: 8.5, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(YoteiPalette.textSecondary)
             }
             .padding(.horizontal, 11)
             .frame(height: 24)
@@ -114,6 +132,13 @@ struct PopoverFooterView: View {
         .menuIndicator(.hidden)
         .onHover { isHoveringSetCapsule = $0 }
         .help("Switch Calendar Set (⌘1–⌘9)")
+        .accessibilityLabel("Calendar Set: \(store.activeSet.name)")
+    }
+
+    private var privacyHelp: String {
+        store.screenSharingMonitor.manualPrivacyMode
+            ? "Manual privacy mode active — click to show menu bar event text"
+            : "Hidden during display mirroring or Screen Sharing — click to open Menu Bar settings"
     }
 
     private func setMenuTitle(set: CalendarSet, index: Int) -> String {
