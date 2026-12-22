@@ -5,6 +5,30 @@ All notable changes to **Yotei** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.7] - 2026-12-22
+
+### Added
+
+- **Searchable, Resizable Calendar Sets & Dual Bulk Actions** — Added live calendar search, resizable Calendar Sets window, active-set sidebar indicator, middle truncation with full-name tooltips for email-named calendars, and column-aligned `All · None` controls for both **Popover** and **Menu Bar**.
+- **Expanded Meeting Link Detection** — Unwraps Outlook SafeLinks and Google redirect URLs, and detects Microsoft Teams v2/cloud, Slack Huddles, Whereby, Jitsi, Amazon Chime, and GoToMeeting links.
+- **Interactive Event Detail Metadata** — Displays non-meeting event URLs, opens physical locations in Apple Maps, and makes links inside event notes clickable.
+- **VoiceOver & Reduce Transparency Support** — Added accessible labels, traits, and actions across popover event rows, month cells, settings checkboxes, and the status bar button, plus opaque fallback when macOS Reduce Transparency is enabled.
+- **Lost Calendar Access Menu Bar Indicator** — Surfaces a warning dot and tooltip in the menu bar if macOS resets Calendar permission after an update, plus opens Settings when relaunching Yotei while its icon is hidden behind a notch.
+
+### Changed
+
+- **WCAG AA Contrast & Light Mode Polish** — Raised text contrast across Dark and Light Mode (live/imminent status labels, `Join` capsule, all-day pill foreground selection, weekday/column headers, and past rows), gave month-grid dots clean clearance above the selected-week capsule, and raised Light Mode vibrant color fidelity.
+- **Smarter `⌘J`, Always-Visible Imminent `Join` & Scroll-to-Now** — `⌘J` joins the viewed event first, then the active meeting, then upcoming; `Join` stays visible on imminent meetings; reopening the popover returns to today and scrolls past earlier meetings on busy afternoons.
+- **Scrollable Settings & Apple Calendar Deep-Linking** — Clamped Settings height to screen bounds with vertical scrolling for 14" displays, highlighted the menu bar icon while the popover is open, and deep-linked **Open in Calendar** via `ical://ekevent/<id>` for Apple Calendar.
+- **Day-Indexed Performance & Cleanup** — Cached per-day event indexing (`EventDayIndex`) for smooth scrolling on large calendars, and removed dead pinned-set code.
+
+### Fixed
+
+- **Time Zone Travel & Distant Month Browsing** — Observed `NSSystemTimeZoneDidChange` to update times and day boundaries automatically, and ensured `selectedDate` is always covered in EventKit fetch windows.
+- **Multi-Day Timed Event Labels & Event Detail Alignment** — Displayed day-contextual `Starts` / `All day` / `Ends` times on multi-day rows, showed full start-to-end ranges in Event Detail, and fixed centered titles on minimal events.
+- **Resilient `state.json` Persistence & Calendar-ID Healing** — Backed up unreadable `state.json` files instead of silently wiping Calendar Sets, decoded sets resiliently, and healed sets when EventKit reassigns calendar identifiers.
+- **Sparkle Manual Check Regression** — Fixed `canCheckForUpdates` KVO registration (`[.initial, .new]`) so **Check for Updates…** stays enabled when automatic checks are turned off.
+
 ## [0.1.6] - 2026-12-19
 
 ### Changed
